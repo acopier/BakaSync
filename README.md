@@ -60,12 +60,13 @@ runtime folder are produced by the macOS SDK.
 
 ## CI build without local Xcode
 
-`.github/workflows/build-macos.yml` builds the native application on a
-GitHub-hosted macOS runner, where Xcode is preinstalled. It:
+`.github/workflows/build-macos.yml` builds the native application on GitHub's
+`xcode-27` macOS runner, where the Xcode version required by the .NET 11 macOS
+workload is preinstalled. It:
 
 - runs the portable test suite on Ubuntu;
 - installs the .NET 11 macOS workload;
-- selects the newest stable Xcode on the runner;
+- selects and verifies Xcode 27.2 on the runner;
 - builds the solution and publishes `osx-arm64` and `osx-x64` app bundles with
   ad-hoc signing;
 - uploads them as the `BakaSync-macos` workflow artifact.
