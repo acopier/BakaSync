@@ -116,9 +116,14 @@ jobs:
             # No development certificate is available to pull requests, so use
             # an ad-hoc signature. This keeps the sandbox entitlements valid for
             # local testing while producing an artifact suitable for CI only.
+            # The macOS SDK defaults CreatePackage=true for publish, which
+            # produces only a .pkg in the publish directory. Disable that
+            # packaging target so the app bundle itself is emitted instead.
             dotnet publish src/BakaSync.MacOS/BakaSync.MacOS.csproj \
               -c "$CONFIGURATION" \
               -r "$rid" \
+              --no-restore \
+              -p:CreatePackage=false \
               -p:CodesignKey=- \
               -p:CodesignRequireProvisioningProfile=false \
               -o "$out"
