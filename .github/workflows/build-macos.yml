@@ -124,6 +124,7 @@ jobs:
               -r "$rid" \
               --no-restore \
               -p:CreatePackage=false \
+              -p:AppBundleDir="$out/BakaSync.app" \
               -p:CodesignKey=- \
               -p:CodesignRequireProvisioningProfile=false \
               -o "$out"
