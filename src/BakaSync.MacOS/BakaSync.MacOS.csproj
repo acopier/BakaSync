@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-macos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>BakaSync.MacOS</RootNamespace>
+    <AssemblyName>BakaSync.MacOS</AssemblyName>
+    <ApplicationTitle>BakaSync</ApplicationTitle>
+    <ApplicationId>cz.bakasync.app</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+    <CodesignEntitlements>Entitlements.plist</CodesignEntitlements>
+    <RuntimeIdentifiers>osx-arm64;osx-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BakaSync.Core\BakaSync.Core.csproj" />
+    <ProjectReference Include="..\BakaSync.Infrastructure\BakaSync.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Info.plist" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
+</Project>

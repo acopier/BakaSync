@@ -1,0 +1,135 @@
+using BakaSync.Core.Models;
+using BakaSync.Core.Presentation;
+
+namespace BakaSync.Core.Tests;
+
+public sealed class TimetableFormatterTests
+{
+    private static readonly DateOnly Date = new(2027, 3, 9);
+
+    [Fact]
+    public void FormatDayListsPeriodsTimesAndDetails()
+    {
+        var lessons = new[]
+        {
+            Lesson(1, 8, "M", "101", "No"),
+            Lesson(2, 9, "F", "202", "Dv", LessonChangeType.Canceled, "Absence")
+        };
+
+        var text = TimetableFormatter.FormatDay(Date, lessons);
+
+        Assert.Contains("1. ", text);
+        Assert.Contains("M", text);
+        Assert.Contains("101", text);
+        Assert.Contains("No", text);
+        Assert.Contains("2. ", text);
+        Assert.Contains("[Canceled, CANCELLED] Absence", text);
+    }
+
+    [Fact]
+    public void FormatDayHandlesEmptyDays()
+    {
+        var text = TimetableFormatter.FormatDay(Date, []);
+
+        Assert.Contains("No lessons", text);
+    }
+
+    [Fact]
+    public void FormatWeekGroupsLessonsByDay()
+    {
+        var monday = Date;
+        var lessons = new[]
+        {
+            Lesson(1, 8, "M", "101", "No", date: monday),
+            Lesson(1, 8, "F", "202", "Dv", date: monday.AddDays(2))
+        };
+
+        var text = TimetableFormatter.FormatWeek(monday, lessons);
+
+        Assert.Contains("M", text);
+        Assert.Contains("F", text);
+        Assert.Contains("No lessons", text);
+    }
+
+    [Fact]
+    public void FormatSyncHistoryShowsCountsAndMessages()
+    {
+        var run = new SyncRun
+        {
+            AccountId = "acct-1",
+            Trigger = SyncTrigger.Background,
+            Outcome = SyncOutcome.PartialSuccess,
+            Message = "The permanent timetable could not be loaded.",
+            LessonsAdded = 3,
+            LessonsUpdated = 1,
+            LessonsRemoved = 2,
+            CalendarAdded = 4,
+            CalendarUpdated = 5,
+            CalendarRemoved = 6,
+            StartedAtUtc = new DateTimeOffset(2026, 11, 17, 6, 0, 0, TimeSpan.Zero),
+            CompletedAtUtc = new DateTimeOffset(2026, 11, 17, 6, 0, 2, TimeSpan.Zero),
+            DurationMs = 2000
+        };
+
+        var text = TimetableFormatter.FormatSyncHistory([run]);
+
+        Assert.Contains("PartialSuccess", text);
+        Assert.Contains("Background", text);
+        Assert.Contains("+3/~1/-2", text);
+        Assert.Contains("+4/~5/-6", text);
+        Assert.Contains("2000 ms", text);
+        Assert.Contains("permanent timetable", text);
+    }
+
+    [Fact]
+    public void FormatSyncHistoryHandlesNoRuns()
+    {
+        Assert.Contains("No synchronizations", TimetableFormatter.FormatSyncHistory([]));
+    }
+
+    [Theory]
+    [InlineData("2026-11-16", "2026-11-16")]
+    [InlineData("2026-11-17", "2026-11-16")]
+    [InlineData("2026-11-22", "2026-11-16")]
+    public void StartOfWeekReturnsMonday(string input, string expected)
+    {
+        var date = DateOnly.Parse(input);
+
+        Assert.Equal(DateOnly.Parse(expected), TimetableFormatter.StartOfWeek(date));
+    }
+
+    private static Lesson Lesson(
+        int period,
+        int hour,
+        string subject,
+        string room,
+        string teacher,
+        LessonChangeType change = LessonChangeType.None,
+        string? description = null,
+        DateOnly? date = null)
+    {
+        var day = date ?? Date;
+        var startsAt = new DateTimeOffset(day.ToDateTime(new TimeOnly(7 + period, 0)));
+
+        return new Lesson
+        {
+            AccountId = "acct-1",
+            LessonKey = $"{day:yyyyMMdd}-{hour}-{subject}",
+            Date = day,
+            HourId = 2 + period,
+            PeriodNumber = period,
+            StartsAt = startsAt,
+            EndsAt = startsAt.AddMinutes(45),
+            Subject = subject,
+            SubjectAbbrev = subject,
+            Teacher = teacher,
+            TeacherAbbrev = teacher,
+            Room = room,
+            RoomAbbrev = room,
+            ChangeType = change,
+            ChangeDescription = description,
+            RevisionHash = $"{day:yyyyMMdd}-{period}",
+            LastSeenAtUtc = DateTimeOffset.UtcNow
+        };
+    }
+}

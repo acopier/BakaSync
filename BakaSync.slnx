@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/BakaSync.Core/BakaSync.Core.csproj" />
+  <Project Path="src/BakaSync.Infrastructure/BakaSync.Infrastructure.csproj" />
+  <Project Path="src/BakaSync.MacOS/BakaSync.MacOS.csproj" />
+  <Project Path="tests/BakaSync.Core.Tests/BakaSync.Core.Tests.csproj" />
+</Solution>

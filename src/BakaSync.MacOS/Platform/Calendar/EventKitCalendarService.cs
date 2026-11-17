@@ -1,0 +1,166 @@
+using BakaSync.Core.Abstractions;
+using BakaSync.Core.Models;
+using EventKit;
+using Foundation;
+using Microsoft.Extensions.Logging;
+
+namespace BakaSync.MacOS.Platform.Calendar;
+
+/// <summary>
+/// EventKit adapter. The store is only touched from the main thread because
+/// EventKit and the requested access callback are not safe to drive from an
+/// arbitrary worker thread.
+/// </summary>
+public sealed class EventKitCalendarService : ICalendarService
+{
+    private readonly ILogger<EventKitCalendarService> _log;
+    private EKEventStore? _store;
+
+    public EventKitCalendarService(ILogger<EventKitCalendarService> log)
+    {
+        _log = log;
+    }
+
+    private EKEventStore Store => _store ??= new EKEventStore();
+
+    public Task<CalendarPermission> GetPermissionAsync(CancellationToken cancellationToken)
+        => MainThread.RunAsync(
+            () => Map(EKEventStore.GetAuthorizationStatus(EKEntityType.Event)),
+            cancellationToken);
+
+    public async Task<CalendarPermission> RequestAccessAsync(CancellationToken cancellationToken)
+    {
+        var completion = new TaskCompletionSource<CalendarPermission>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await MainThread.RunAsync(() =>
+        {
+            var status = EKEventStore.GetAuthorizationStatus(EKEntityType.Event);
+            if (status != EKAuthorizationStatus.NotDetermined)
+            {
+                completion.TrySetResult(Map(status));
+                return;
+            }
+
+            Store.RequestFullAccessToEvents((granted, error) =>
+            {
+                if (error is not null)
+                {
+                    _log.LogWarning(
+                        "Calendar access request returned an error: {Error}",
+                        error.LocalizedDescription);
+                }
+
+                completion.TrySetResult(granted ? CalendarPermission.Authorized : CalendarPermission.Denied);
+            });
+        }, cancellationToken).ConfigureAwait(false);
+
+        using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
+        return await completion.Task.ConfigureAwait(false);
+    }
+
+    public Task<IReadOnlyList<CalendarInfo>> GetCalendarsAsync(CancellationToken cancellationToken)
+        => MainThread.RunAsync<IReadOnlyList<CalendarInfo>>(() =>
+        {
+            var calendars = Store.GetCalendars(EKEntityType.Event);
+            var result = calendars
+                .Select(calendar => new CalendarInfo(
+                    calendar.CalendarIdentifier,
+                    calendar.Title,
+                    calendar.Source?.Title,
+                    calendar.AllowsContentModifications))
+                .OrderBy(calendar => calendar.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+
+            return result;
+        }, cancellationToken);
+
+    public Task<CalendarWriteResult> UpsertEventAsync(
+        CalendarEvent calendarEvent,
+        string? existingEventId,
+        CancellationToken cancellationToken)
+        => MainThread.RunAsync(
+            () => UpsertCore(calendarEvent, existingEventId),
+            cancellationToken);
+
+    public async Task DeleteEventAsync(string eventId, CancellationToken cancellationToken)
+    {
+        await MainThread.RunAsync(() => DeleteCore(eventId), cancellationToken).ConfigureAwait(false);
+    }
+
+    private CalendarWriteResult UpsertCore(CalendarEvent model, string? existingEventId)
+    {
+        if (string.IsNullOrWhiteSpace(model.CalendarId))
+        {
+            throw new InvalidOperationException("No destination calendar is configured.");
+        }
+
+        var calendar = Store.GetCalendar(model.CalendarId);
+        if (calendar is null)
+        {
+            throw new InvalidOperationException("The selected calendar no longer exists.");
+        }
+
+        if (!calendar.AllowsContentModifications)
+        {
+            throw new InvalidOperationException("The selected calendar is read-only.");
+        }
+
+        var calendarEvent = string.IsNullOrWhiteSpace(existingEventId)
+            ? null
+            : Store.EventFromIdentifier(existingEventId);
+
+        var created = calendarEvent is null;
+        calendarEvent ??= EKEvent.FromStore(Store);
+
+        calendarEvent.Calendar = calendar;
+        calendarEvent.Title = model.Title;
+        calendarEvent.Location = model.Location ?? string.Empty;
+        calendarEvent.Notes = model.Notes ?? string.Empty;
+        calendarEvent.AllDay = false;
+        calendarEvent.StartDate = NSDate.FromTimeIntervalSince1970(model.StartsAt.ToUnixTimeSeconds());
+        calendarEvent.EndDate = NSDate.FromTimeIntervalSince1970(model.EndsAt.ToUnixTimeSeconds());
+
+        if (!Store.SaveEvent(calendarEvent, EKSpan.ThisEvent, commit: true, out var error))
+        {
+            var message = error?.LocalizedDescription ?? "EventKit rejected the calendar event.";
+            throw new InvalidOperationException(message);
+        }
+
+        var eventId = calendarEvent.EventIdentifier;
+        if (string.IsNullOrWhiteSpace(eventId))
+        {
+            throw new InvalidOperationException("EventKit did not return an identifier for the saved event.");
+        }
+
+        _log.LogDebug("Calendar event {EventId} was {Operation}", eventId, created ? "created" : "updated");
+        return new CalendarWriteResult(eventId, calendar.CalendarIdentifier);
+    }
+
+    private bool DeleteCore(string eventId)
+    {
+        var calendarEvent = Store.EventFromIdentifier(eventId);
+        if (calendarEvent is null)
+        {
+            _log.LogDebug("Calendar event {EventId} no longer exists", eventId);
+            return true;
+        }
+
+        if (!Store.RemoveEvent(calendarEvent, EKSpan.ThisEvent, commit: true, out var error))
+        {
+            var message = error?.LocalizedDescription ?? "EventKit rejected the calendar event removal.";
+            throw new InvalidOperationException(message);
+        }
+
+        return true;
+    }
+
+    private static CalendarPermission Map(EKAuthorizationStatus status) => status switch
+    {
+        EKAuthorizationStatus.Authorized => CalendarPermission.Authorized,
+        EKAuthorizationStatus.WriteOnly => CalendarPermission.WriteOnly,
+        EKAuthorizationStatus.Denied => CalendarPermission.Denied,
+        EKAuthorizationStatus.Restricted => CalendarPermission.Restricted,
+        _ => CalendarPermission.NotDetermined
+    };
+}
