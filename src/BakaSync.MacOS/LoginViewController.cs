@@ -1,9 +1,7 @@
-using AppKit;
 using BakaSync.Core;
 using BakaSync.Core.App;
 using BakaSync.Core.Validation;
 using BakaSync.MacOS.Views;
-using CoreGraphics;
 
 namespace BakaSync.MacOS;
 
@@ -84,10 +82,7 @@ public sealed class LoginViewController : NSViewController
 
     public void FocusSchoolUrl()
     {
-        if (View.Window is not null)
-        {
-            View.Window.MakeFirstResponder(_school);
-        }
+        View.Window?.MakeFirstResponder(_school);
     }
 
     public void Reset()

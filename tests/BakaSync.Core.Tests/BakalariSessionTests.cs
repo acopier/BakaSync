@@ -1,4 +1,3 @@
-using BakaSync.Core;
 using BakaSync.Core.Models;
 using BakaSync.Core.Sync;
 
@@ -133,8 +132,8 @@ public sealed class BakalariSessionTests
 
         var session = new BakalariSession(client, tokens, account, time);
 
-        var exception = await Assert.ThrowsAsync<BakalariAuthenticationException>(
-            () => session.GetTimetableAsync(Date, Date, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<BakalariAuthenticationException>(() =>
+            session.GetTimetableAsync(Date, Date, CancellationToken.None));
 
         Assert.Contains("expired", exception.Message, StringComparison.OrdinalIgnoreCase);
         Assert.False(tokens.Tokens.ContainsKey(account.Id));
@@ -147,7 +146,7 @@ public sealed class BakalariSessionTests
         var tokens = new FakeTokenStore();
         var session = new BakalariSession(new FakeBakalariClient(), tokens, TestData.Account(), time);
 
-        await Assert.ThrowsAsync<BakalariAuthenticationException>(
-            () => session.GetTimetableAsync(Date, Date, CancellationToken.None));
+        await Assert.ThrowsAsync<BakalariAuthenticationException>(() =>
+            session.GetTimetableAsync(Date, Date, CancellationToken.None));
     }
 }

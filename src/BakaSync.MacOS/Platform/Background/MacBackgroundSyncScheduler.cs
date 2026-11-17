@@ -1,5 +1,4 @@
 using BakaSync.Core.Abstractions;
-using Foundation;
 using Microsoft.Extensions.Logging;
 
 namespace BakaSync.MacOS.Platform.Background;
@@ -11,13 +10,13 @@ namespace BakaSync.MacOS.Platform.Background;
 /// </summary>
 public sealed class MacBackgroundSyncScheduler : IBackgroundSyncScheduler, IDisposable
 {
-    public const string ActivityIdentifier = "cz.bakasync.timetable.refresh";
+    public const string ActivityIdentifier = "io.github.acopier.bakasync.timetable.refresh";
 
     private static readonly TimeSpan MaximumRunTime = TimeSpan.FromMinutes(2);
 
     private readonly Func<CancellationToken, Task> _work;
     private readonly ILogger<MacBackgroundSyncScheduler> _log;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
     private NSBackgroundActivityScheduler? _activity;
     private CancellationTokenSource? _lifetime;
@@ -138,14 +137,13 @@ public sealed class MacBackgroundSyncScheduler : IBackgroundSyncScheduler, IDisp
         NSBackgroundActivityCompletionHandler completion,
         CancellationToken lifetimeToken)
     {
-        var result = NSBackgroundActivityResult.Finished;
+        const NSBackgroundActivityResult result = NSBackgroundActivityResult.Finished;
         try
         {
             using var timeout = new CancellationTokenSource(MaximumRunTime);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(
                 lifetimeToken,
                 timeout.Token);
-
             await Task.Run(() => _work(linked.Token), linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -171,9 +169,6 @@ public sealed class MacBackgroundSyncScheduler : IBackgroundSyncScheduler, IDisp
 
     private void ThrowIfDisposed()
     {
-        if (_disposed)
-        {
-            throw new ObjectDisposedException(nameof(MacBackgroundSyncScheduler));
-        }
+        ObjectDisposedException.ThrowIf(_disposed, nameof(MacBackgroundSyncScheduler));
     }
 }

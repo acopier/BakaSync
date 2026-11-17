@@ -1,9 +1,7 @@
-using AppKit;
 using BakaSync.Core.App;
 using BakaSync.Core.Models;
 using BakaSync.MacOS.Platform;
 using BakaSync.MacOS.Views;
-using CoreGraphics;
 
 namespace BakaSync.MacOS;
 
@@ -22,7 +20,6 @@ public enum MainSection
 public sealed class RootViewController : NSViewController
 {
     private readonly AppSession _session;
-    private readonly NSView _root;
     private readonly NSView _sidebar;
     private readonly NSView _content;
     private readonly NSTextField _accountLabel;
@@ -45,7 +42,7 @@ public sealed class RootViewController : NSViewController
     {
         _session = session;
 
-        _root = new FlippedView(new CGRect(0, 0, 1080, 740));
+        var root = new FlippedView(new CGRect(0, 0, 1080, 740));
         _sidebar = new FlippedView(new CGRect(0, 0, Ui.SidebarWidth, 740))
         {
             AutoresizingMask = NSViewResizingMask.HeightSizable
@@ -55,8 +52,8 @@ public sealed class RootViewController : NSViewController
             AutoresizingMask = NSViewResizingMask.WidthSizable | NSViewResizingMask.HeightSizable
         };
 
-        _root.AddSubview(_sidebar);
-        _root.AddSubview(_content);
+        root.AddSubview(_sidebar);
+        root.AddSubview(_content);
 
         var title = Ui.HeadingLabel("BakaSync", new CGRect(20, 24, 160, 30));
         _accountLabel = Ui.WrappingSecondary("Not signed in", new CGRect(20, 60, 160, 44));
@@ -73,7 +70,7 @@ public sealed class RootViewController : NSViewController
         _signOutButton = Ui.Button("Sign Out", new CGRect(20, 364, 160, 30), () => _ = SignOutAsync());
         _sidebar.AddSubview(_signOutButton);
 
-        View = _root;
+        View = root;
 
         _session.StateChanged += OnStateChanged;
         UpdateChrome();
@@ -283,8 +280,7 @@ public sealed class RootViewController : NSViewController
     {
         try
         {
-            await Task.Run(
-                () => _session.LogoutAsync(removeCalendarEvents, CancellationToken.None));
+            await Task.Run(() => _session.LogoutAsync(removeCalendarEvents, CancellationToken.None));
         }
         catch (Exception ex)
         {

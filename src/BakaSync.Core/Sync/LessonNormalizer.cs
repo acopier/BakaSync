@@ -96,10 +96,12 @@ public sealed class LessonNormalizer
             }
         }
 
-        return lessons.Values
-            .OrderBy(l => l.StartsAt)
-            .ThenBy(l => l.PeriodNumber)
-            .ToArray();
+        return
+        [
+            .. lessons.Values
+                .OrderBy(l => l.StartsAt)
+                .ThenBy(l => l.PeriodNumber)
+        ];
     }
 
     private static Dictionary<(DateOnly Date, int Period), Substitution> BuildSubstitutionIndex(
@@ -137,7 +139,7 @@ public sealed class LessonNormalizer
 
     private static bool TryParseClock(string? value, out TimeSpan time)
     {
-        time = default;
+        time = TimeSpan.Zero;
         if (string.IsNullOrWhiteSpace(value))
         {
             return false;

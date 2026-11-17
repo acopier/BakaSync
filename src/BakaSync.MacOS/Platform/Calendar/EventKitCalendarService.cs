@@ -1,7 +1,6 @@
 using BakaSync.Core.Abstractions;
 using BakaSync.Core.Models;
 using EventKit;
-using Foundation;
 using Microsoft.Extensions.Logging;
 
 namespace BakaSync.MacOS.Platform.Calendar;
@@ -14,14 +13,13 @@ namespace BakaSync.MacOS.Platform.Calendar;
 public sealed class EventKitCalendarService : ICalendarService
 {
     private readonly ILogger<EventKitCalendarService> _log;
-    private EKEventStore? _store;
 
     public EventKitCalendarService(ILogger<EventKitCalendarService> log)
     {
         _log = log;
     }
 
-    private EKEventStore Store => _store ??= new EKEventStore();
+    private EKEventStore Store => field ??= new EKEventStore();
 
     public Task<CalendarPermission> GetPermissionAsync(CancellationToken cancellationToken)
         => MainThread.RunAsync(
@@ -55,7 +53,7 @@ public sealed class EventKitCalendarService : ICalendarService
             });
         }, cancellationToken).ConfigureAwait(false);
 
-        using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
+        await using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
         return await completion.Task.ConfigureAwait(false);
     }
 
@@ -67,7 +65,7 @@ public sealed class EventKitCalendarService : ICalendarService
                 .Select(calendar => new CalendarInfo(
                     calendar.CalendarIdentifier,
                     calendar.Title,
-                    calendar.Source?.Title,
+                    calendar.Source.Title,
                     calendar.AllowsContentModifications))
                 .OrderBy(calendar => calendar.Title, StringComparer.CurrentCultureIgnoreCase)
                 .ToArray();
@@ -123,7 +121,7 @@ public sealed class EventKitCalendarService : ICalendarService
 
         if (!Store.SaveEvent(calendarEvent, EKSpan.ThisEvent, commit: true, out var error))
         {
-            var message = error?.LocalizedDescription ?? "EventKit rejected the calendar event.";
+            var message = error.LocalizedDescription;
             throw new InvalidOperationException(message);
         }
 
@@ -148,7 +146,7 @@ public sealed class EventKitCalendarService : ICalendarService
 
         if (!Store.RemoveEvent(calendarEvent, EKSpan.ThisEvent, commit: true, out var error))
         {
-            var message = error?.LocalizedDescription ?? "EventKit rejected the calendar event removal.";
+            var message = error.LocalizedDescription;
             throw new InvalidOperationException(message);
         }
 

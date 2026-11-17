@@ -1,3 +1,4 @@
+using System.Globalization;
 using BakaSync.Core.Abstractions;
 using BakaSync.Core.Models;
 using Microsoft.Data.Sqlite;
@@ -109,6 +110,7 @@ public sealed class SqliteAccountStore : IAccountStore
         DisplayName = reader.IsDBNull(3) ? null : reader.GetString(3),
         ClassName = reader.IsDBNull(4) ? null : reader.GetString(4),
         SchoolName = reader.IsDBNull(5) ? null : reader.GetString(5),
-        CreatedAtUtc = DateTimeOffset.Parse(reader.GetString(6), null, System.Globalization.DateTimeStyles.RoundtripKind)
+        CreatedAtUtc = DateTimeOffset.Parse(reader.GetString(6), CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind)
     };
 }

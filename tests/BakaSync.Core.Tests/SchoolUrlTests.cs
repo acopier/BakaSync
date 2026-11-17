@@ -15,7 +15,7 @@ public sealed class SchoolUrlTests
 
         Assert.True(ok, error);
         Assert.NotNull(uri);
-        Assert.Equal(expected, uri!.AbsoluteUri);
+        Assert.Equal(expected, uri.AbsoluteUri);
     }
 
     [Fact]

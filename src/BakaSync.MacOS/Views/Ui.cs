@@ -1,7 +1,3 @@
-using AppKit;
-using CoreGraphics;
-using Foundation;
-
 namespace BakaSync.MacOS.Views;
 
 /// <summary>

@@ -58,6 +58,27 @@ open src/BakaSync.MacOS/bin/Debug/net11.0-macos/osx-arm64/BakaSync.app
 Use `osx-x64` instead of `osx-arm64` on an Intel Mac. The exact bundle name and
 runtime folder are produced by the macOS SDK.
 
+## CI build without local Xcode
+
+`.github/workflows/build-macos.yml` builds the native application on a
+GitHub-hosted macOS runner, where Xcode is preinstalled. It:
+
+- runs the portable test suite on Ubuntu;
+- installs the .NET 11 macOS workload;
+- selects the newest stable Xcode on the runner;
+- builds the solution and publishes `osx-arm64` and `osx-x64` app bundles with
+  ad-hoc signing;
+- uploads them as the `BakaSync-macos` workflow artifact.
+
+Run it from **Actions → Build macOS app → Run workflow**, or push to `main` or
+open a pull request. Download the artifact and unzip the bundle. The artifact is
+ad-hoc signed and not notarized, so Gatekeeper may require a right-click **Open**
+or this on first launch:
+
+```sh
+xattr -dr com.apple.quarantine BakaSync.app
+```
+
 ## Using the app
 
 1. On first launch, enter the school's Bakaláři base URL, username, and password.
@@ -125,7 +146,7 @@ supplying platform implementations of `ICalendarService`,
   request after a successful refresh.
 - Passwords are never written to disk or logs.
 - Tokens are stored as one generic-password item in the login Keychain under
-  service `cz.bakasync.app.tokens`; only the app can access it.
+  service `io.github.acopier.bakasync.app.tokens`; only the app can access it.
 - An invalid refresh token clears authentication and surfaces an
   authentication-failure result.
 
@@ -135,10 +156,10 @@ supplying platform implementations of `ICalendarService`,
 - Log: `~/Library/Logs/BakaSync/bakasync.log` (rotated at 4 MB)
 
 Because the app is sandboxed, the actual files live under the equivalent paths
-inside `~/Library/Containers/cz.bakasync.app/Data/`. The Settings view shows the
+inside `~/Library/Containers/io.github.acopier.bakasync.app/Data/`. The Settings view shows the
 resolved paths for the running build.
-- Keychain service: `cz.bakasync.app.tokens`
-- Background activity identifier: `cz.bakasync.timetable.refresh`
+- Keychain service: `io.github.acopier.bakasync.app.tokens`
+- Background activity identifier: `io.github.acopier.bakasync.timetable.refresh`
 
 The log deliberately contains no passwords, tokens, authorization headers,
 calendar contents, or full API payloads.
@@ -156,10 +177,14 @@ Security → Calendars** and reopen Settings.
 
 ## Known limitations
 
-- A full build, code signing, and runtime validation require Xcode; the current
+- A full build, code signing, and runtime validation require Xcode. The local
   development environment has only Command Line Tools installed, so the native
-  bundle has not been produced or launched here. The C# host compiles with zero
+  bundle has not been produced or launched locally; use the macOS GitHub Actions
+  workflow above to build and download it. The C# host compiles locally with zero
   warnings through `-t:Compile`.
+- CI artifacts are ad-hoc signed for local testing and are not notarized.
+  Distributing them requires a Developer ID certificate, hardened runtime, and
+  notarization.
 - `NSBackgroundActivityScheduler` is best effort; macOS decides when background
   work actually runs. The app also checks freshness on launch, activation, and
   manual sync.

@@ -1,4 +1,3 @@
-using BakaSync.Core;
 using BakaSync.Core.App;
 using BakaSync.Core.Models;
 using BakaSync.Core.Sync;

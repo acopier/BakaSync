@@ -1,9 +1,8 @@
-using AppKit;
+using System.Globalization;
 using BakaSync.Core.App;
 using BakaSync.Core.Presentation;
 using BakaSync.MacOS.Platform;
 using BakaSync.MacOS.Views;
-using CoreGraphics;
 
 namespace BakaSync.MacOS;
 
@@ -56,8 +55,7 @@ public sealed class TimetableViewController : NSViewController
             var from = _weekMode ? TimetableFormatter.StartOfWeek(_anchor) : _anchor;
             var to = _weekMode ? from.AddDays(6) : _anchor;
 
-            var lessons = await Task.Run(
-                async () => await _session.GetLessonsAsync(from, to, CancellationToken.None));
+            var lessons = await Task.Run(async () => await _session.GetLessonsAsync(from, to, CancellationToken.None));
 
             MainThread.Post(() =>
             {
@@ -68,7 +66,7 @@ public sealed class TimetableViewController : NSViewController
 
                 _subheading.StringValue = _weekMode
                     ? $"Week of {from:dddd, d. M. yyyy}"
-                    : _anchor.ToString("dddd, d. M. yyyy");
+                    : _anchor.ToString("dddd, d. M. yyyy", CultureInfo.InvariantCulture);
 
                 _panel.Text = _weekMode
                     ? TimetableFormatter.FormatWeek(_anchor, lessons)

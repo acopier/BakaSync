@@ -1,3 +1,4 @@
+using System.Globalization;
 using BakaSync.Core.Abstractions;
 using BakaSync.Core.Models;
 using Microsoft.Data.Sqlite;
@@ -18,14 +19,14 @@ public sealed class SqliteLessonRepository : ILessonRepository
     {
         await using var connection = _database.Open();
         await using var command = connection.Command(
-            """
-            SELECT account_id, lesson_key, date, hour_id, period_number, starts_at, ends_at,
-                   subject, subject_abbrev, teacher, teacher_abbrev, room, room_abbrev,
-                   "group", theme, change_type, change_description, revision_hash, last_seen_at_utc
-            FROM lessons
-            WHERE account_id = $account AND date >= $from AND date <= $to
-            ORDER BY date, period_number, starts_at;
-            """)
+                """
+                SELECT account_id, lesson_key, date, hour_id, period_number, starts_at, ends_at,
+                       subject, subject_abbrev, teacher, teacher_abbrev, room, room_abbrev,
+                       "group", theme, change_type, change_description, revision_hash, last_seen_at_utc
+                FROM lessons
+                WHERE account_id = $account AND date >= $from AND date <= $to
+                ORDER BY date, period_number, starts_at;
+                """)
             .With("$account", accountId)
             .With("$from", SqliteValue.Date(from))
             .With("$to", SqliteValue.Date(to));
@@ -52,12 +53,12 @@ public sealed class SqliteLessonRepository : ILessonRepository
 
         var existing = new Dictionary<string, string>(StringComparer.Ordinal);
         await using (var select = connection.Command(
-                         """
-                         SELECT lesson_key, revision_hash
-                         FROM lessons
-                         WHERE account_id = $account AND date >= $from AND date <= $to;
-                         """,
-                         transaction)
+                             """
+                             SELECT lesson_key, revision_hash
+                             FROM lessons
+                             WHERE account_id = $account AND date >= $from AND date <= $to;
+                             """,
+                             transaction)
                          .With("$account", accountId)
                          .With("$from", SqliteValue.Date(from))
                          .With("$to", SqliteValue.Date(to)))
@@ -94,8 +95,8 @@ public sealed class SqliteLessonRepository : ILessonRepository
         var removed = existing.Keys.Count(key => !currentKeys.Contains(key));
 
         await using (var delete = connection.Command(
-                         "DELETE FROM lessons WHERE account_id = $account AND date >= $from AND date <= $to;",
-                         transaction)
+                             "DELETE FROM lessons WHERE account_id = $account AND date >= $from AND date <= $to;",
+                             transaction)
                          .With("$account", accountId)
                          .With("$from", SqliteValue.Date(from))
                          .With("$to", SqliteValue.Date(to)))
@@ -154,7 +155,8 @@ public sealed class SqliteLessonRepository : ILessonRepository
                 parameters["$group"].Value = SqliteValue.Text(lesson.Group) ?? (object)DBNull.Value;
                 parameters["$theme"].Value = SqliteValue.Text(lesson.Theme) ?? (object)DBNull.Value;
                 parameters["$changeType"].Value = (int)lesson.ChangeType;
-                parameters["$changeDescription"].Value = SqliteValue.Text(lesson.ChangeDescription) ?? (object)DBNull.Value;
+                parameters["$changeDescription"].Value =
+                    SqliteValue.Text(lesson.ChangeDescription) ?? (object)DBNull.Value;
                 parameters["$hash"].Value = lesson.RevisionHash;
                 parameters["$lastSeen"].Value = SqliteValue.Timestamp(lesson.LastSeenAtUtc);
 
@@ -177,11 +179,14 @@ public sealed class SqliteLessonRepository : ILessonRepository
     {
         AccountId = reader.GetString(0),
         LessonKey = reader.GetString(1),
-        Date = DateOnly.ParseExact(reader.GetString(2), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        Date = DateOnly.ParseExact(reader.GetString(2), "yyyy-MM-dd",
+            CultureInfo.InvariantCulture),
         HourId = reader.GetInt32(3),
         PeriodNumber = reader.GetInt32(4),
-        StartsAt = DateTimeOffset.Parse(reader.GetString(5), null, System.Globalization.DateTimeStyles.RoundtripKind),
-        EndsAt = DateTimeOffset.Parse(reader.GetString(6), null, System.Globalization.DateTimeStyles.RoundtripKind),
+        StartsAt = DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind),
+        EndsAt = DateTimeOffset.Parse(reader.GetString(6), CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind),
         Subject = reader.IsDBNull(7) ? null : reader.GetString(7),
         SubjectAbbrev = reader.IsDBNull(8) ? null : reader.GetString(8),
         Teacher = reader.IsDBNull(9) ? null : reader.GetString(9),
@@ -193,6 +198,8 @@ public sealed class SqliteLessonRepository : ILessonRepository
         ChangeType = (LessonChangeType)reader.GetInt32(15),
         ChangeDescription = reader.IsDBNull(16) ? null : reader.GetString(16),
         RevisionHash = reader.GetString(17),
-        LastSeenAtUtc = DateTimeOffset.Parse(reader.GetString(18), null, System.Globalization.DateTimeStyles.RoundtripKind)
+        LastSeenAtUtc =
+            DateTimeOffset.Parse(reader.GetString(18), CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind)
     };
 }

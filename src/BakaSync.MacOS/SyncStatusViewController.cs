@@ -1,10 +1,8 @@
-using AppKit;
 using BakaSync.Core.App;
 using BakaSync.Core.Models;
 using BakaSync.Core.Presentation;
 using BakaSync.MacOS.Platform;
 using BakaSync.MacOS.Views;
-using CoreGraphics;
 
 namespace BakaSync.MacOS;
 
@@ -49,8 +47,7 @@ public sealed class SyncStatusViewController : NSViewController
     {
         try
         {
-            var runs = await Task.Run(
-                async () => await _session.GetRecentRunsAsync(20, CancellationToken.None));
+            var runs = await Task.Run(async () => await _session.GetRecentRunsAsync(20, CancellationToken.None));
 
             MainThread.Post(() =>
             {
@@ -88,8 +85,8 @@ public sealed class SyncStatusViewController : NSViewController
         SetBusy(true, "Synchronizing…");
         try
         {
-            var result = await Task.Run(
-                async () => await _session.SyncNowAsync(SyncTrigger.Manual, CancellationToken.None));
+            var result = await Task.Run(async () =>
+                await _session.SyncNowAsync(SyncTrigger.Manual, CancellationToken.None));
             SetBusy(false, Describe(result));
             await ReloadAsync();
         }
@@ -122,8 +119,7 @@ public sealed class SyncStatusViewController : NSViewController
         SetBusy(true, "Rebuilding calendar events…");
         try
         {
-            var result = await Task.Run(
-                async () => await _session.RebuildCalendarAsync(CancellationToken.None));
+            var result = await Task.Run(async () => await _session.RebuildCalendarAsync(CancellationToken.None));
             SetBusy(false, Describe(result));
             await ReloadAsync();
         }

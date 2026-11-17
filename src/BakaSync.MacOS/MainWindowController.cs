@@ -1,6 +1,4 @@
-using AppKit;
 using BakaSync.Core.App;
-using CoreGraphics;
 
 namespace BakaSync.MacOS;
 

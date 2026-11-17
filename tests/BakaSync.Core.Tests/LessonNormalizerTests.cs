@@ -50,14 +50,16 @@ public sealed class LessonNormalizerTests
         var lessons = _normalizer.Normalize(
             _account,
             TestData.Snapshot(Date, TimeSpan.FromHours(1)),
-            [new Substitution
-            {
-                Date = Date,
-                FirstPeriod = 1,
-                Hours = "1. hod",
-                ChangeType = "Substitution",
-                Description = "Suplování"
-            }],
+            [
+                new Substitution
+                {
+                    Date = Date,
+                    FirstPeriod = 1,
+                    Hours = "1. hod",
+                    ChangeType = "Substitution",
+                    Description = "Suplování"
+                }
+            ],
             Seen);
 
         var first = lessons.Single(l => l.PeriodNumber == 1);
@@ -72,8 +74,8 @@ public sealed class LessonNormalizerTests
         var second = _normalizer.Normalize(_account, TestData.Snapshot(Date, TimeSpan.FromHours(1)), [], Seen);
 
         Assert.Equal(
-            first.Select(l => l.LessonKey).OrderBy(x => x),
-            second.Select(l => l.LessonKey).OrderBy(x => x));
+            first.Select(l => l.LessonKey).OrderBy(x => x, StringComparer.Ordinal),
+            second.Select(l => l.LessonKey).OrderBy(x => x, StringComparer.Ordinal));
         Assert.Equal(2, first.Select(l => l.LessonKey).Distinct().Count());
         Assert.All(first, l => Assert.Equal(Seen, l.LastSeenAtUtc));
     }
@@ -106,7 +108,7 @@ public sealed class LessonNormalizerTests
         var day = snapshot.Days[0];
         var duplicated = snapshot with
         {
-            Days = [day with { Atoms = day.Atoms.Concat([day.Atoms[0]]).ToArray() }]
+            Days = [day with { Atoms = [.. day.Atoms, day.Atoms[0]] }]
         };
 
         var lessons = _normalizer.Normalize(_account, duplicated, [], Seen);

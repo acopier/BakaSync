@@ -2,8 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BakaSync.Core.Abstractions;
 using BakaSync.Core.Models;
-using Foundation;
-using global::Security;
+using Security;
 
 namespace BakaSync.MacOS.Platform.Security;
 
@@ -13,7 +12,7 @@ namespace BakaSync.MacOS.Platform.Security;
 /// </summary>
 public sealed class KeychainTokenStore : ITokenStore
 {
-    private const string ServiceName = "cz.bakasync.app.tokens";
+    private const string ServiceName = "io.github.acopier.bakasync.app.tokens";
 
     public Task<TokenSet?> GetAsync(string accountId, CancellationToken cancellationToken)
     {
@@ -33,7 +32,7 @@ public sealed class KeychainTokenStore : ITokenStore
 
         using (data)
         {
-            var tokens = JsonSerializer.Deserialize(data.ToArray(), TokenJsonContext.Default.TokenSet);
+            var tokens = JsonSerializer.Deserialize([.. data], TokenJsonContext.Default.TokenSet);
             if (tokens is null)
             {
                 throw new InvalidOperationException("The stored token could not be decoded.");

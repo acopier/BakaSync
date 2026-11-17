@@ -1,3 +1,4 @@
+using System.Globalization;
 using BakaSync.Core.Abstractions;
 using BakaSync.Core.Models;
 
@@ -13,18 +14,18 @@ public sealed class SqliteSyncRunStore : ISyncRunStore
     {
         await using var connection = _database.Open();
         await using var command = connection.Command(
-            """
-            INSERT INTO sync_runs
-                (account_id, trigger, outcome, message,
-                 lessons_added, lessons_updated, lessons_removed,
-                 calendar_added, calendar_updated, calendar_removed,
-                 started_at_utc, completed_at_utc, duration_ms)
-            VALUES
-                ($account, $trigger, $outcome, $message,
-                 $lessonsAdded, $lessonsUpdated, $lessonsRemoved,
-                 $calendarAdded, $calendarUpdated, $calendarRemoved,
-                 $started, $completed, $duration);
-            """)
+                """
+                INSERT INTO sync_runs
+                    (account_id, trigger, outcome, message,
+                     lessons_added, lessons_updated, lessons_removed,
+                     calendar_added, calendar_updated, calendar_removed,
+                     started_at_utc, completed_at_utc, duration_ms)
+                VALUES
+                    ($account, $trigger, $outcome, $message,
+                     $lessonsAdded, $lessonsUpdated, $lessonsRemoved,
+                     $calendarAdded, $calendarUpdated, $calendarRemoved,
+                     $started, $completed, $duration);
+                """)
             .With("$account", run.AccountId)
             .With("$trigger", (int)run.Trigger)
             .With("$outcome", (int)run.Outcome)
@@ -49,16 +50,16 @@ public sealed class SqliteSyncRunStore : ISyncRunStore
     {
         await using var connection = _database.Open();
         await using var command = connection.Command(
-            """
-            SELECT account_id, trigger, outcome, message,
-                   lessons_added, lessons_updated, lessons_removed,
-                   calendar_added, calendar_updated, calendar_removed,
-                   started_at_utc, completed_at_utc, duration_ms
-            FROM sync_runs
-            WHERE account_id = $account
-            ORDER BY id DESC
-            LIMIT $limit;
-            """)
+                """
+                SELECT account_id, trigger, outcome, message,
+                       lessons_added, lessons_updated, lessons_removed,
+                       calendar_added, calendar_updated, calendar_removed,
+                       started_at_utc, completed_at_utc, duration_ms
+                FROM sync_runs
+                WHERE account_id = $account
+                ORDER BY id DESC
+                LIMIT $limit;
+                """)
             .With("$account", accountId)
             .With("$limit", Math.Clamp(limit, 1, 200));
 
@@ -79,9 +80,11 @@ public sealed class SqliteSyncRunStore : ISyncRunStore
                 CalendarUpdated = reader.GetInt32(8),
                 CalendarRemoved = reader.GetInt32(9),
                 StartedAtUtc = DateTimeOffset.Parse(
-                    reader.GetString(10), null, System.Globalization.DateTimeStyles.RoundtripKind),
+                    reader.GetString(10), CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind),
                 CompletedAtUtc = DateTimeOffset.Parse(
-                    reader.GetString(11), null, System.Globalization.DateTimeStyles.RoundtripKind),
+                    reader.GetString(11), CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind),
                 DurationMs = reader.GetInt64(12)
             });
         }

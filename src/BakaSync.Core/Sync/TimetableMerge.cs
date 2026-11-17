@@ -31,7 +31,7 @@ public static class TimetableMerge
 
             if (!days.TryGetValue(day.Date, out var existing))
             {
-                days[day.Date] = day with { Atoms = day.Atoms.ToArray() };
+                days[day.Date] = day with { Atoms = [.. day.Atoms] };
                 continue;
             }
 
@@ -41,15 +41,15 @@ public static class TimetableMerge
             {
                 days[day.Date] = existing with
                 {
-                    Atoms = existing.Atoms.Concat(extra).OrderBy(a => a.HourId).ToArray()
+                    Atoms = [.. existing.Atoms.Concat(extra).OrderBy(a => a.HourId)]
                 };
             }
         }
 
         return actual with
         {
-            Days = days.Values.OrderBy(d => d.Date).ToArray(),
-            Hours = hours.Values.OrderBy(h => h.Id).ToArray()
+            Days = [.. days.Values.OrderBy(d => d.Date)],
+            Hours = [.. hours.Values.OrderBy(h => h.Id)]
         };
     }
 }

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using BakaSync.Core;
 using BakaSync.Infrastructure.Api;
 using Microsoft.Extensions.Logging.Abstractions;
 

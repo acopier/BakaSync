@@ -1,3 +1,4 @@
+using System.Globalization;
 using BakaSync.Core.Abstractions;
 using BakaSync.Core.Models;
 
@@ -34,8 +35,8 @@ public sealed class SqliteCalendarMappingStore : ICalendarMappingStore
                 ContentHash = reader.GetString(4),
                 UpdatedAtUtc = DateTimeOffset.Parse(
                     reader.GetString(5),
-                    null,
-                    System.Globalization.DateTimeStyles.RoundtripKind)
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind)
             });
         }
 
@@ -46,17 +47,17 @@ public sealed class SqliteCalendarMappingStore : ICalendarMappingStore
     {
         await using var connection = _database.Open();
         await using var command = connection.Command(
-            """
-            INSERT INTO calendar_mappings
-                (account_id, mapping_key, event_id, calendar_id, content_hash, updated_at_utc)
-            VALUES
-                ($account, $key, $eventId, $calendarId, $hash, $updated)
-            ON CONFLICT(account_id, mapping_key) DO UPDATE SET
-                event_id = excluded.event_id,
-                calendar_id = excluded.calendar_id,
-                content_hash = excluded.content_hash,
-                updated_at_utc = excluded.updated_at_utc;
-            """)
+                """
+                INSERT INTO calendar_mappings
+                    (account_id, mapping_key, event_id, calendar_id, content_hash, updated_at_utc)
+                VALUES
+                    ($account, $key, $eventId, $calendarId, $hash, $updated)
+                ON CONFLICT(account_id, mapping_key) DO UPDATE SET
+                    event_id = excluded.event_id,
+                    calendar_id = excluded.calendar_id,
+                    content_hash = excluded.content_hash,
+                    updated_at_utc = excluded.updated_at_utc;
+                """)
             .With("$account", mapping.AccountId)
             .With("$key", mapping.MappingKey)
             .With("$eventId", mapping.EventId)
@@ -71,7 +72,7 @@ public sealed class SqliteCalendarMappingStore : ICalendarMappingStore
     {
         await using var connection = _database.Open();
         await using var command = connection.Command(
-            "DELETE FROM calendar_mappings WHERE account_id = $account AND mapping_key = $key;")
+                "DELETE FROM calendar_mappings WHERE account_id = $account AND mapping_key = $key;")
             .With("$account", accountId)
             .With("$key", mappingKey);
 
@@ -82,7 +83,7 @@ public sealed class SqliteCalendarMappingStore : ICalendarMappingStore
     {
         await using var connection = _database.Open();
         await using var command = connection.Command(
-            "DELETE FROM calendar_mappings WHERE account_id = $account;")
+                "DELETE FROM calendar_mappings WHERE account_id = $account;")
             .With("$account", accountId);
 
         await command.ExecuteNonQueryAsync(cancellationToken);

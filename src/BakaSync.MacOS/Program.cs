@@ -1,4 +1,3 @@
-using AppKit;
 using BakaSync.MacOS.Platform;
 
 namespace BakaSync.MacOS;

@@ -325,7 +325,7 @@ public sealed class AppSession
         {
             try
             {
-                sync.Cancel();
+                await sync.CancelAsync();
             }
             catch (ObjectDisposedException)
             {

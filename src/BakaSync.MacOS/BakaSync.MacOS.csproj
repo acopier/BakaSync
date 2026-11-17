@@ -6,7 +6,7 @@
     <RootNamespace>BakaSync.MacOS</RootNamespace>
     <AssemblyName>BakaSync.MacOS</AssemblyName>
     <ApplicationTitle>BakaSync</ApplicationTitle>
-    <ApplicationId>cz.bakasync.app</ApplicationId>
+    <ApplicationId>io.github.acopier.bakasync.app</ApplicationId>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>

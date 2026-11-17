@@ -81,7 +81,7 @@ public sealed class CalendarReconciler
             var contentHash = ContentHash(lesson, settings);
             mappings.TryGetValue(mappingKey, out var existing);
             var sameCalendar = existing is null
-                || string.Equals(existing.CalendarId, settings.CalendarId, StringComparison.Ordinal);
+                               || string.Equals(existing.CalendarId, settings.CalendarId, StringComparison.Ordinal);
 
             if (existing is not null && sameCalendar && existing.ContentHash == contentHash)
             {
@@ -214,5 +214,4 @@ public sealed class CalendarReconciler
             IsCanceled = lesson.IsCanceled
         };
     }
-
 }

@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using BakaSync.Core.Models;
 
 namespace BakaSync.Core.Validation;
 

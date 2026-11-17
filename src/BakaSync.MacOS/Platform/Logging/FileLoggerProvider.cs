@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 
@@ -13,7 +14,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     private readonly string _path;
     private readonly LogLevel _minimum;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
     public FileLoggerProvider(string path, LogLevel minimum = LogLevel.Information)
     {
@@ -41,7 +42,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
     internal void Write(LogLevel level, string category, string message, Exception? exception)
     {
         var builder = new StringBuilder(256);
-        builder.Append(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz"));
+        builder.Append(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture));
         builder.Append(' ');
         builder.Append(level.ToString().ToUpperInvariant());
         builder.Append(' ');
@@ -79,7 +80,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
         try
         {
             var info = new FileInfo(_path);
-            if (info.Exists && info.Length > MaximumBytes)
+            if (info is { Exists: true, Length: > MaximumBytes })
             {
                 info.Delete();
             }

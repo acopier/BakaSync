@@ -1,4 +1,3 @@
-using BakaSync.Core;
 using BakaSync.Core.Models;
 using BakaSync.Core.Sync;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,9 +11,14 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task FirstSyncStoresLessonsAndRecordsARun()
     {
-        var harness = new Harness();
-        harness.Client.TimetableHandler = (_, _, _, _, _) =>
-            Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)));
+        var harness = new Harness
+        {
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)))
+            }
+        };
 
         var result = await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
 
@@ -29,9 +33,14 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task SecondSyncIsIdempotent()
     {
-        var harness = new Harness();
-        harness.Client.TimetableHandler = (_, _, _, _, _) =>
-            Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)));
+        var harness = new Harness
+        {
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)))
+            }
+        };
 
         await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
         var second = await harness.Sync.SyncAsync(SyncTrigger.Background, CancellationToken.None);
@@ -59,9 +68,14 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task ReportsAuthenticationFailureAndKeepsStoredLessons()
     {
-        var harness = new Harness();
-        harness.Client.TimetableHandler = (_, _, _, _, _) =>
-            Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)));
+        var harness = new Harness
+        {
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)))
+            }
+        };
         await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
 
         harness.Client.TimetableHandler = (_, _, _, _, _) =>
@@ -84,9 +98,14 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task ClassifiesNetworkFailuresAsRetryable()
     {
-        var harness = new Harness();
-        harness.Client.TimetableHandler = (_, _, _, _, _) =>
-            throw new BakalariNetworkException("offline", new HttpRequestException("offline"));
+        var harness = new Harness
+        {
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    throw new BakalariNetworkException("offline", new HttpRequestException("offline"))
+            }
+        };
 
         var result = await harness.Sync.SyncAsync(SyncTrigger.Background, CancellationToken.None);
 
@@ -96,9 +115,14 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task ClassifiesClientErrorsAsPermanent()
     {
-        var harness = new Harness();
-        harness.Client.TimetableHandler = (_, _, _, _, _) =>
-            throw new BakalariApiException("bad request", 400);
+        var harness = new Harness
+        {
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    throw new BakalariApiException("bad request", 400)
+            }
+        };
 
         var result = await harness.Sync.SyncAsync(SyncTrigger.Background, CancellationToken.None);
 
@@ -108,14 +132,22 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task SynchronizesCalendarEventsWhenEnabled()
     {
-        var harness = new Harness();
-        harness.Settings.Settings = new AppSettings
+        var harness = new Harness
         {
-            CalendarSyncEnabled = true,
-            CalendarId = "cal-1"
+            Settings =
+            {
+                Settings = new AppSettings
+                {
+                    CalendarSyncEnabled = true,
+                    CalendarId = "cal-1"
+                }
+            },
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)))
+            }
         };
-        harness.Client.TimetableHandler = (_, _, _, _, _) =>
-            Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)));
 
         var result = await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
 
@@ -128,11 +160,16 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task RemovesCalendarEventsForLessonsThatDisappear()
     {
-        var harness = new Harness();
-        harness.Settings.Settings = new AppSettings
+        var harness = new Harness
         {
-            CalendarSyncEnabled = true,
-            CalendarId = "cal-1"
+            Settings =
+            {
+                Settings = new AppSettings
+                {
+                    CalendarSyncEnabled = true,
+                    CalendarId = "cal-1"
+                }
+            }
         };
         var full = TestData.Snapshot(Date, TimeSpan.FromHours(1));
         harness.Client.TimetableHandler = (_, _, _, _, _) => Task.FromResult(full);
@@ -158,15 +195,26 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task CalendarPermissionDenialProducesAPartialSuccess()
     {
-        var harness = new Harness();
-        harness.Settings.Settings = new AppSettings
+        var harness = new Harness
         {
-            CalendarSyncEnabled = true,
-            CalendarId = "cal-1"
+            Settings =
+            {
+                Settings = new AppSettings
+                {
+                    CalendarSyncEnabled = true,
+                    CalendarId = "cal-1"
+                }
+            },
+            Calendar =
+            {
+                Permission = CalendarPermission.Denied
+            },
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)))
+            }
         };
-        harness.Calendar.Permission = CalendarPermission.Denied;
-        harness.Client.TimetableHandler = (_, _, _, _, _) =>
-            Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)));
 
         var result = await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
 
@@ -178,11 +226,16 @@ public sealed class TimetableSyncServiceTests
     [Fact]
     public async Task PermanentTimetableFailureDoesNotFailTheSync()
     {
-        var harness = new Harness();
-        harness.Client.TimetableHandler = (_, _, _, _, _) =>
-            Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1)));
-        harness.Client.PermanentHandler = (_, _, _) =>
-            throw new BakalariApiException("not supported", 404);
+        var harness = new Harness
+        {
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1))),
+                PermanentHandler = (_, _, _) =>
+                    throw new BakalariApiException("not supported", 404)
+            }
+        };
 
         var result = await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
 
@@ -220,11 +273,11 @@ public sealed class TimetableSyncServiceTests
 
         public Account Account { get; }
 
-        public ManualTimeProvider Time { get; } = new();
+        private ManualTimeProvider Time { get; } = new();
 
-        public FakeAccountStore Accounts { get; set; } = new();
+        public FakeAccountStore Accounts { get; } = new();
 
-        public FakeTokenStore Tokens { get; } = new();
+        private FakeTokenStore Tokens { get; } = new();
 
         public FakeBakalariClient Client { get; } = new();
 

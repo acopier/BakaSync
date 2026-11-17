@@ -80,7 +80,7 @@ public static class TimetableFormatter
         var builder = new StringBuilder();
         foreach (var run in runs)
         {
-            builder.AppendLine(
+            builder.AppendLine(CultureInfo.InvariantCulture,
                 $"{run.CompletedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm}  {run.Outcome,-18}  {run.Trigger,-10}  " +
                 $"lessons +{run.LessonsAdded}/~{run.LessonsUpdated}/-{run.LessonsRemoved}  " +
                 $"calendar +{run.CalendarAdded}/~{run.CalendarUpdated}/-{run.CalendarRemoved}  {run.DurationMs} ms");

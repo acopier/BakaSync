@@ -1,0 +1,142 @@
+name: Build macOS app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  CONFIGURATION: Release
+
+jobs:
+  test:
+    name: Portable tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore test project
+        run: dotnet restore tests/BakaSync.Core.Tests/BakaSync.Core.Tests.csproj
+
+      - name: Run portable tests
+        run: >
+          dotnet test tests/BakaSync.Core.Tests/BakaSync.Core.Tests.csproj
+          -c "$CONFIGURATION"
+          --no-restore
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+          if-no-files-found: warn
+          retention-days: 7
+
+  build-macos:
+    name: Build native macOS app
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Select the newest stable Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          xcode_app=$(find /Applications -maxdepth 1 -name 'Xcode*.app' \
+            ! -iname '*beta*' ! -iname '*rc*' | sort -V | tail -n 1)
+
+          if [ -z "$xcode_app" ]; then
+            echo "::error::No Xcode installation was found on this runner."
+            exit 1
+          fi
+
+          sudo xcode-select -s "$xcode_app/Contents/Developer"
+          xcode-select -p
+          xcodebuild -version
+
+      - name: Install .NET macOS workload
+        run: dotnet workload install macos
+
+      - name: Restore solution
+        run: dotnet restore BakaSync.slnx
+
+      - name: Build solution
+        run: dotnet build BakaSync.slnx -c "$CONFIGURATION" --no-restore
+
+      - name: Publish app bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts
+
+          for rid in osx-arm64 osx-x64; do
+            out="$RUNNER_TEMP/bakasync/$rid"
+            rm -rf "$out"
+
+            # No development certificate is available to pull requests, so use
+            # an ad-hoc signature. This keeps the sandbox entitlements valid for
+            # local testing while producing an artifact suitable for CI only.
+            dotnet publish src/BakaSync.MacOS/BakaSync.MacOS.csproj \
+              -c "$CONFIGURATION" \
+              -r "$rid" \
+              -p:CodesignKey=- \
+              -p:CodesignRequireProvisioningProfile=false \
+              -o "$out"
+
+            app=$(find "$out" -maxdepth 2 -type d -name 'BakaSync.app' -print -quit)
+            if [ -z "$app" ]; then
+              echo "::error::dotnet publish did not produce BakaSync.app for $rid"
+              find "$out" -maxdepth 3 -type f | head -100
+              exit 1
+            fi
+
+            plutil -lint "$app/Contents/Info.plist"
+
+            executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' \
+              "$app/Contents/Info.plist")
+            echo "$rid executable architectures: $(lipo -archs "$app/Contents/MacOS/$executable")"
+
+            ditto -c -k --sequesterRsrc --keepParent \
+              "$app" "artifacts/BakaSync-$rid.zip"
+          done
+
+          ls -lh artifacts
+
+      - name: Upload macOS app bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: BakaSync-macos
+          path: artifacts/*.zip
+          if-no-files-found: error
+          retention-days: 14

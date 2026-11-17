@@ -1,6 +1,4 @@
-using AppKit;
 using BakaSync.MacOS.Views;
-using Foundation;
 using ObjCRuntime;
 
 namespace BakaSync.MacOS;

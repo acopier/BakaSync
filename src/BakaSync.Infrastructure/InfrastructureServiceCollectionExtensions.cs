@@ -1,4 +1,3 @@
-using BakaSync.Core;
 using BakaSync.Core.Abstractions;
 using BakaSync.Infrastructure.Api;
 using BakaSync.Infrastructure.Persistence;

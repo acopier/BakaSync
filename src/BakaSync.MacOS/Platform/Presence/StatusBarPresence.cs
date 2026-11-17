@@ -1,4 +1,3 @@
-using AppKit;
 using BakaSync.Core.Abstractions;
 using BakaSync.Core.App;
 using BakaSync.Core.Models;
@@ -135,10 +134,7 @@ public sealed class StatusBarPresence : IApplicationPresence, IDisposable
         menu.AddItem(quitItem);
 
         _menu = menu;
-        if (_statusItem is not null)
-        {
-            _statusItem.Menu = menu;
-        }
+        _statusItem?.Menu = menu;
     }
 
     private void Apply(PresenceState state)
@@ -149,7 +145,6 @@ public sealed class StatusBarPresence : IApplicationPresence, IDisposable
         }
 
         var button = _statusItem.Button;
-        if (button is not null)
         {
             var image = NSImage.GetSystemSymbol(IconName(state.Kind), "BakaSync");
             if (image is not null)
@@ -167,26 +162,13 @@ public sealed class StatusBarPresence : IApplicationPresence, IDisposable
             button.ToolTip = $"BakaSync — {state.Message}";
         }
 
-        if (_syncItem is not null)
-        {
-            _syncItem.Enabled = _session.CurrentAccount is not null
-                && state.Kind != PresenceKind.Syncing;
-        }
+        _syncItem?.Enabled = _session.CurrentAccount is not null && state.Kind != PresenceKind.Syncing;
 
-        if (_calendarItem is not null)
-        {
-            _calendarItem.Enabled = _session.CurrentAccount is not null;
-        }
+        _calendarItem?.Enabled = _session.CurrentAccount is not null;
 
-        if (_settingsItem is not null)
-        {
-            _settingsItem.Enabled = true;
-        }
+        _settingsItem?.Enabled = true;
 
-        if (_openItem is not null)
-        {
-            _openItem.Enabled = true;
-        }
+        _openItem?.Enabled = true;
     }
 
     private void OnStateChanged(object? sender, PresenceState state)
@@ -215,8 +197,7 @@ public sealed class StatusBarPresence : IApplicationPresence, IDisposable
         try
         {
             _log.LogInformation("Manual synchronization requested from the menu bar");
-            var result = await Task.Run(
-                () => _session.SyncNowAsync(SyncTrigger.Manual, _lifetime.Token));
+            var result = await Task.Run(() => _session.SyncNowAsync(SyncTrigger.Manual, _lifetime.Token));
             _log.LogInformation("Manual synchronization finished with {Outcome}", result.Outcome);
         }
         catch (OperationCanceledException)
@@ -249,30 +230,22 @@ public sealed class StatusBarPresence : IApplicationPresence, IDisposable
 
             var lines = new List<string>
             {
-                $"Permission: {Describe(permission)}"
+                $"Permission: {Describe(permission)}",
+                string.IsNullOrWhiteSpace(settings.CalendarId)
+                    ? "Calendar: no destination selected"
+                    : $"Calendar: {settings.CalendarName ?? settings.CalendarId}",
+                settings.CalendarSyncEnabled
+                    ? "Calendar synchronization is enabled."
+                    : "Calendar synchronization is disabled."
             };
 
-            if (string.IsNullOrWhiteSpace(settings.CalendarId))
-            {
-                lines.Add("Calendar: no destination selected");
-            }
-            else
-            {
-                lines.Add($"Calendar: {settings.CalendarName ?? settings.CalendarId}");
-            }
-
-            lines.Add(settings.CalendarSyncEnabled
-                ? "Calendar synchronization is enabled."
-                : "Calendar synchronization is disabled.");
-
-            await MainThread.RunAsync(
-                () => UiAlerts.Info("Calendar Status", string.Join(Environment.NewLine, lines))).ConfigureAwait(false);
+            await MainThread.RunAsync(() => UiAlerts.Info("Calendar Status", string.Join(Environment.NewLine, lines)))
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             _log.LogWarning(ex, "Could not read calendar status");
-            await MainThread.RunAsync(
-                () => UiAlerts.Error("Calendar Status", ex.Message)).ConfigureAwait(false);
+            await MainThread.RunAsync(() => UiAlerts.Error("Calendar Status", ex.Message)).ConfigureAwait(false);
         }
     }
 

@@ -1,11 +1,8 @@
 using System.Globalization;
-using AppKit;
 using BakaSync.Core.App;
 using BakaSync.Core.Models;
-using BakaSync.Core.Presentation;
 using BakaSync.MacOS.Platform;
 using BakaSync.MacOS.Views;
-using CoreGraphics;
 
 namespace BakaSync.MacOS;
 
@@ -29,8 +26,6 @@ public sealed class SettingsViewController : NSViewController
     private readonly NSTextField _permissionLabel;
     private readonly NSTextField _calendarHint;
     private readonly NSTextField _status;
-    private readonly NSButton _saveButton;
-    private readonly NSButton _rebuildButton;
 
     private CalendarInfo[] _calendars = [];
     private CalendarPermission _permission = CalendarPermission.NotDetermined;
@@ -87,8 +82,9 @@ public sealed class SettingsViewController : NSViewController
             value: true,
             UpdateCalendarControls);
 
-        _saveButton = Ui.Button("Save", new CGRect(24, 456, 100, 32), () => _ = SaveAsync());
-        _rebuildButton = Ui.Button("Rebuild Calendar", new CGRect(132, 456, 160, 32), () => _ = RebuildCalendarAsync());
+        var saveButton = Ui.Button("Save", new CGRect(24, 456, 100, 32), () => _ = SaveAsync());
+        var rebuildButton = Ui.Button("Rebuild Calendar", new CGRect(132, 456, 160, 32),
+            () => _ = RebuildCalendarAsync());
 
         _status = NSTextField.CreateWrappingLabel(string.Empty);
         _status.Frame = new CGRect(24, 500, 832, 55);
@@ -122,8 +118,8 @@ public sealed class SettingsViewController : NSViewController
         view.AddSubview(_permissionLabel);
         view.AddSubview(_calendarHint);
         view.AddSubview(_includeCanceled);
-        view.AddSubview(_saveButton);
-        view.AddSubview(_rebuildButton);
+        view.AddSubview(saveButton);
+        view.AddSubview(rebuildButton);
         view.AddSubview(_status);
         view.AddSubview(storage);
 
@@ -191,13 +187,14 @@ public sealed class SettingsViewController : NSViewController
                 "Calendar access is denied. Enable BakaSync under System Settings → Privacy & Security → Calendars, then reopen Settings.",
             CalendarPermission.Authorized or CalendarPermission.WriteOnly =>
                 "BakaSync only modifies events whose notes contain its BakaSyncId marker. Other events are never touched.",
-            _ => "Calendar access has not been requested. Choose Request Access to allow BakaSync to manage its own timetable events."
+            _ =>
+                "Calendar access has not been requested. Choose Request Access to allow BakaSync to manage its own timetable events."
         };
     }
 
     private void ApplyCalendars(IReadOnlyList<CalendarInfo> calendars, string? selectedCalendarId)
     {
-        _calendars = calendars.Where(calendar => calendar.CanModify).ToArray();
+        _calendars = [.. calendars.Where(calendar => calendar.CanModify)];
         _calendarPopup.RemoveAllItems();
 
         foreach (var calendar in _calendars)
@@ -215,13 +212,13 @@ public sealed class SettingsViewController : NSViewController
             _calendars,
             calendar => string.Equals(calendar.Id, selectedCalendarId, StringComparison.Ordinal));
 
-        _calendarPopup.SelectItem((nint)(selected >= 0 ? selected : 0));
+        _calendarPopup.SelectItem(selected >= 0 ? selected : 0);
     }
 
     private void UpdateCalendarControls()
     {
         var enabled = _calendarEnabled.State == NSCellStateValue.On
-            && _permission is CalendarPermission.Authorized or CalendarPermission.WriteOnly;
+                      && _permission is CalendarPermission.Authorized or CalendarPermission.WriteOnly;
 
         _calendarPopup.Enabled = enabled && _calendars.Length > 0;
         _reloadCalendars.Enabled = _permission is CalendarPermission.Authorized or CalendarPermission.WriteOnly;
@@ -312,14 +309,16 @@ public sealed class SettingsViewController : NSViewController
             return;
         }
 
-        if (!int.TryParse(_futureDays.StringValue.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var future)
+        if (!int.TryParse(_futureDays.StringValue.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture,
+                out var future)
             || future is < 1 or > 120)
         {
             ShowValidationError("Days after today must be a whole number between 1 and 120.");
             return;
         }
 
-        if (!int.TryParse(_interval.StringValue.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var interval)
+        if (!int.TryParse(_interval.StringValue.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture,
+                out var interval)
             || interval is < 15 or > 1440)
         {
             ShowValidationError("The background interval must be between 15 and 1440 minutes.");
@@ -338,7 +337,7 @@ public sealed class SettingsViewController : NSViewController
             return;
         }
 
-        var settings = _session.Settings with
+        var settings = new AppSettings
         {
             SyncPastDays = past,
             SyncFutureDays = future,
@@ -385,8 +384,7 @@ public sealed class SettingsViewController : NSViewController
 
         try
         {
-            var result = await Task.Run(
-                async () => await _session.RebuildCalendarAsync(CancellationToken.None));
+            var result = await Task.Run(async () => await _session.RebuildCalendarAsync(CancellationToken.None));
             MainThread.Post(() =>
             {
                 _status.StringValue =

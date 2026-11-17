@@ -100,7 +100,7 @@ public sealed class SqliteStoreTests
 
         var stored = await repository.GetRangeAsync("acct-1", Date, Date, CancellationToken.None);
         Assert.Equal(2, stored.Count);
-        Assert.Contains(stored, l => l.LessonKey == "one" && l.RevisionHash == "h1b");
+        Assert.Contains(stored, l => l is { LessonKey: "one", RevisionHash: "h1b" });
         Assert.Contains(stored, l => l.LessonKey == "three");
 
         var third = await repository.ApplySnapshotAsync(
@@ -283,7 +283,7 @@ public sealed class SqliteStoreTests
             Database.Initialize();
         }
 
-        public string Path { get; }
+        private string Path { get; }
 
         public SqliteDatabase Database { get; }
 

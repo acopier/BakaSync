@@ -1,3 +1,4 @@
+using System.Globalization;
 using BakaSync.Core.Models;
 using BakaSync.Core.Presentation;
 
@@ -93,9 +94,9 @@ public sealed class TimetableFormatterTests
     [InlineData("2026-11-22", "2026-11-16")]
     public void StartOfWeekReturnsMonday(string input, string expected)
     {
-        var date = DateOnly.Parse(input);
+        var date = DateOnly.Parse(input, CultureInfo.InvariantCulture);
 
-        Assert.Equal(DateOnly.Parse(expected), TimetableFormatter.StartOfWeek(date));
+        Assert.Equal(DateOnly.Parse(expected, CultureInfo.InvariantCulture), TimetableFormatter.StartOfWeek(date));
     }
 
     private static Lesson Lesson(

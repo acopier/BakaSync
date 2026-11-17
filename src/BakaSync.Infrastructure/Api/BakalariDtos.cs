@@ -4,37 +4,30 @@ namespace BakaSync.Infrastructure.Api;
 
 internal sealed class TokenResponseDto
 {
-    [JsonPropertyName("access_token")]
-    public string? AccessToken { get; set; }
+    [JsonPropertyName("access_token")] public string? AccessToken { get; set; }
 
-    [JsonPropertyName("refresh_token")]
-    public string? RefreshToken { get; set; }
+    [JsonPropertyName("refresh_token")] public string? RefreshToken { get; set; }
 
-    [JsonPropertyName("expires_in")]
-    public int? ExpiresIn { get; set; }
+    [JsonPropertyName("expires_in")] public int? ExpiresIn { get; set; }
 
-    [JsonPropertyName("token_type")]
-    public string? TokenType { get; set; }
+    [JsonPropertyName("token_type")] public string? TokenType { get; set; }
 
-    [JsonPropertyName("bak:ApiVersion")]
-    public string? ApiVersion { get; set; }
+    [JsonPropertyName("bak:ApiVersion")] public string? ApiVersion { get; set; }
 }
 
 internal sealed class ErrorDto
 {
-    [JsonPropertyName("error")]
-    public string? Error { get; set; }
+    [JsonPropertyName("error")] public string? Error { get; set; }
 
     [JsonPropertyName("error_description")]
     public string? ErrorDescription { get; set; }
 
-    [JsonPropertyName("Message")]
-    public string? Message { get; set; }
+    [JsonPropertyName("Message")] public string? Message { get; set; }
 }
 
 internal sealed class UserDto
 {
-    public string? UserUID { get; set; }
+    public string? UserUid { get; set; }
     public string? FullName { get; set; }
     public ClassDto? Class { get; set; }
     public string? SchoolOrganizationName { get; set; }

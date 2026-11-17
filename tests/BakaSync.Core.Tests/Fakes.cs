@@ -1,4 +1,3 @@
-using BakaSync.Core;
 using BakaSync.Core.Abstractions;
 using BakaSync.Core.Models;
 
@@ -72,19 +71,32 @@ internal sealed class FakeBakalariClient : IBakalariClient
     public Func<Uri, string, string, CancellationToken, Task<BakalariLoginResult>>? LoginHandler { get; set; }
     public Func<Uri, string, CancellationToken, Task<BakalariLoginResult>>? RefreshHandler { get; set; }
     public Func<Uri, string, CancellationToken, Task<BakalariUser>>? UserHandler { get; set; }
-    public Func<Uri, string, DateOnly, DateOnly, CancellationToken, Task<TimetableSnapshot>>? TimetableHandler { get; set; }
+
+    public Func<Uri, string, DateOnly, DateOnly, CancellationToken, Task<TimetableSnapshot>>? TimetableHandler
+    {
+        get;
+        set;
+    }
+
     public Func<Uri, string, CancellationToken, Task<TimetableSnapshot>>? PermanentHandler { get; set; }
-    public Func<Uri, string, DateOnly, CancellationToken, Task<IReadOnlyList<Substitution>>>? SubstitutionsHandler { get; set; }
+
+    public Func<Uri, string, DateOnly, CancellationToken, Task<IReadOnlyList<Substitution>>>? SubstitutionsHandler
+    {
+        get;
+        set;
+    }
 
     public int RefreshCalls { get; private set; }
     public int TimetableCalls { get; private set; }
     public List<string> UsedAccessTokens { get; } = [];
 
-    public Task<BakalariLoginResult> LoginAsync(Uri schoolBaseUrl, string username, string password, CancellationToken cancellationToken)
+    public Task<BakalariLoginResult> LoginAsync(Uri schoolBaseUrl, string username, string password,
+        CancellationToken cancellationToken)
         => LoginHandler?.Invoke(schoolBaseUrl, username, password, cancellationToken)
            ?? throw new NotSupportedException("LoginHandler is not configured.");
 
-    public Task<BakalariLoginResult> RefreshAsync(Uri schoolBaseUrl, string refreshToken, CancellationToken cancellationToken)
+    public Task<BakalariLoginResult> RefreshAsync(Uri schoolBaseUrl, string refreshToken,
+        CancellationToken cancellationToken)
     {
         RefreshCalls++;
         return RefreshHandler?.Invoke(schoolBaseUrl, refreshToken, cancellationToken)
@@ -201,9 +213,10 @@ internal sealed class InMemoryCalendarMappingStore : ICalendarMappingStore
 {
     public Dictionary<string, CalendarMapping> Mappings { get; } = new(StringComparer.Ordinal);
 
-    public Task<IReadOnlyList<CalendarMapping>> GetForAccountAsync(string accountId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CalendarMapping>> GetForAccountAsync(string accountId,
+        CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<CalendarMapping>>(
-            Mappings.Values.Where(m => m.AccountId == accountId).ToArray());
+            [.. Mappings.Values.Where(m => m.AccountId == accountId)]);
 
     public Task SaveAsync(CalendarMapping mapping, CancellationToken cancellationToken)
     {
@@ -240,7 +253,7 @@ internal sealed class InMemorySyncRunStore : ISyncRunStore
 
     public Task<IReadOnlyList<SyncRun>> GetRecentAsync(string accountId, int limit, CancellationToken cancellationToken)
         => Task.FromResult<IReadOnlyList<SyncRun>>(
-            Runs.Where(r => r.AccountId == accountId).TakeLast(limit).Reverse().ToArray());
+            [.. Runs.Where(r => r.AccountId == accountId).TakeLast(limit).Reverse()]);
 }
 
 internal sealed class InMemorySettingsStore : ISettingsStore

@@ -75,14 +75,14 @@ public sealed class BakalariApiClient : IBakalariClient
         CancellationToken cancellationToken)
     {
         var dto = await GetJsonAsync<UserDto>(schoolBaseUrl, "api/3/user", accessToken, cancellationToken);
-        if (string.IsNullOrWhiteSpace(dto.UserUID))
+        if (string.IsNullOrWhiteSpace(dto.UserUid))
         {
             throw new BakalariProtocolException("The user response did not contain a user id.");
         }
 
         return new BakalariUser
         {
-            UserId = dto.UserUID,
+            UserId = dto.UserUid,
             FullName = dto.FullName,
             ClassAbbrev = dto.Class?.Abbrev,
             ClassName = dto.Class?.Name,
@@ -133,8 +133,8 @@ public sealed class BakalariApiClient : IBakalariClient
 
         return new TimetableSnapshot
         {
-            Days = days.Values.OrderBy(d => d.Date).ToArray(),
-            Hours = hours.Values.OrderBy(h => h.Id).ToArray(),
+            Days = [.. days.Values.OrderBy(d => d.Date)],
+            Hours = [.. hours.Values.OrderBy(h => h.Id)],
             RetrievedAtUtc = _time.GetUtcNow()
         };
     }
@@ -152,7 +152,9 @@ public sealed class BakalariApiClient : IBakalariClient
             accessToken,
             cancellationToken);
 
-        return (dto.Changes ?? [])
+        return
+        [
+            .. (dto.Changes ?? [])
             .Where(change => change.Day is not null)
             .Select(change => new Substitution
             {
@@ -163,7 +165,7 @@ public sealed class BakalariApiClient : IBakalariClient
                 Description = change.Description,
                 Time = change.Time
             })
-            .ToArray();
+        ];
     }
 
     private async Task<BakalariLoginResult> LoginCoreAsync(
@@ -171,10 +173,8 @@ public sealed class BakalariApiClient : IBakalariClient
         FormUrlEncodedContent form,
         CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(schoolBaseUrl, LoginPath))
-        {
-            Content = form
-        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(schoolBaseUrl, LoginPath));
+        request.Content = form;
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using var response = await SendAsync(request, cancellationToken);
@@ -398,11 +398,13 @@ public sealed class BakalariApiClient : IBakalariClient
         DateOnly from,
         DateOnly to) => new()
     {
-        Days = days.Values
-            .Where(day => day.Date >= from && day.Date <= to)
-            .OrderBy(day => day.Date)
-            .ToArray(),
-        Hours = hours.Values.OrderBy(hour => hour.Id).ToArray(),
+        Days =
+        [
+            .. days.Values
+                .Where(day => day.Date >= from && day.Date <= to)
+                .OrderBy(day => day.Date)
+        ],
+        Hours = [.. hours.Values.OrderBy(hour => hour.Id)],
         RetrievedAtUtc = DateTimeOffset.UtcNow
     };
 
