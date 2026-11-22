@@ -95,6 +95,20 @@ internal static class Schema
                               CREATE INDEX IF NOT EXISTS ix_lessons_account_date
                                   ON lessons (account_id, date);
 
+                              CREATE TABLE IF NOT EXISTS school_events (
+                                  account_id TEXT NOT NULL,
+                                  event_id TEXT NOT NULL,
+                                  first_date TEXT NOT NULL,
+                                  last_date TEXT NOT NULL,
+                                  payload_json TEXT NOT NULL,
+                                  revision_hash TEXT NOT NULL,
+                                  last_seen_at_utc TEXT NOT NULL,
+                                  PRIMARY KEY (account_id, event_id)
+                              );
+
+                              CREATE INDEX IF NOT EXISTS ix_school_events_account_dates
+                                  ON school_events (account_id, first_date, last_date);
+
                               CREATE TABLE IF NOT EXISTS calendar_mappings (
                                   account_id TEXT NOT NULL,
                                   mapping_key TEXT NOT NULL,
@@ -130,7 +144,7 @@ internal static class Schema
                                   value TEXT NOT NULL
                               );
 
-                              PRAGMA user_version = 1;
+                              PRAGMA user_version = 2;
                               """;
 }
 

@@ -119,10 +119,11 @@ jobs:
             # The macOS SDK defaults CreatePackage=true for publish, which
             # produces only a .pkg in the publish directory. Disable that
             # packaging target so the app bundle itself is emitted instead.
+            # Restore per runtime because the solution restore only contains
+            # the runner's default RID and this loop publishes both.
             dotnet publish src/BakaSync.MacOS/BakaSync.MacOS.csproj \
               -c "$CONFIGURATION" \
               -r "$rid" \
-              --no-restore \
               -p:CreatePackage=false \
               -p:AppBundleDir="$out/BakaSync.app" \
               -p:CodesignKey=- \

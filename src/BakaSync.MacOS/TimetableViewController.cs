@@ -55,7 +55,12 @@ public sealed class TimetableViewController : NSViewController
             var from = _weekMode ? TimetableFormatter.StartOfWeek(_anchor) : _anchor;
             var to = _weekMode ? from.AddDays(6) : _anchor;
 
-            var lessons = await Task.Run(async () => await _session.GetLessonsAsync(from, to, CancellationToken.None));
+            var (lessons, schoolEvents) = await Task.Run(async () =>
+            {
+                var cachedLessons = await _session.GetLessonsAsync(from, to, CancellationToken.None);
+                var cachedEvents = await _session.GetEventsAsync(from, to, CancellationToken.None);
+                return (cachedLessons, cachedEvents);
+            });
 
             MainThread.Post(() =>
             {
@@ -69,8 +74,8 @@ public sealed class TimetableViewController : NSViewController
                     : _anchor.ToString("dddd, d. M. yyyy", CultureInfo.InvariantCulture);
 
                 _panel.Text = _weekMode
-                    ? TimetableFormatter.FormatWeek(_anchor, lessons)
-                    : TimetableFormatter.FormatDay(_anchor, lessons);
+                    ? TimetableFormatter.FormatWeek(_anchor, lessons, schoolEvents)
+                    : TimetableFormatter.FormatDay(_anchor, lessons, schoolEvents);
             });
         }
         catch (Exception ex)

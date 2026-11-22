@@ -182,6 +182,79 @@ public sealed class BakalariApiClientTests
     }
 
     [Fact]
+    public async Task GetMyEventsParsesTimesMetadataAndSendsTheFromDate()
+    {
+        var handler = StubHandler.Json("""
+            {
+              "Events": [
+                {
+                  "Id": "TBVQN",
+                  "Title": "Název události",
+                  "Description": "",
+                  "Times": [
+                    {
+                      "WholeDay": true,
+                      "StartTime": "2019-09-02T00:00:00+02:00",
+                      "EndTime": "2019-09-02T23:59:00+02:00"
+                    },
+                    {
+                      "WholeDay": false,
+                      "StartTime": "2019-09-03T08:00:00+02:00",
+                      "EndTime": "2019-09-03T10:45:00+02:00"
+                    }
+                  ],
+                  "EventType": { "Id": "SA", "Abbrev": "škol", "Name": "školní akce" },
+                  "Classes": [{ "Id": "XS", "Abbrev": "1.A", "Name": "1. A" }],
+                  "Teachers": [{ "Id": "U 12", "Abbrev": "Ha", "Name": "Příjmení jméno" }],
+                  "Rooms": [{ "Id": "SR", "Abbrev": "1a", "Name": "" }],
+                  "Students": [{ "Id": "GQ1DS", "Abbrev": "", "Name": "Příjmení Jméno" }],
+                  "Note": null,
+                  "DateChanged": "2019-08-30T10:30:00+02:00"
+                }
+              ]
+            }
+            """);
+
+        var events = await Client(handler).GetMyEventsAsync(
+            School, "access", new DateOnly(2019, 9, 1), CancellationToken.None);
+
+        var schoolEvent = Assert.Single(events);
+        Assert.Equal("TBVQN", schoolEvent.Id);
+        Assert.Equal("Název události", schoolEvent.Title);
+        Assert.Null(schoolEvent.Description);
+        Assert.Equal(2, schoolEvent.Times.Count);
+        Assert.True(schoolEvent.Times[0].WholeDay);
+        Assert.Equal(TimeSpan.FromHours(2), schoolEvent.Times[1].StartsAt.Offset);
+        Assert.Equal("školní akce", schoolEvent.TypeLabel);
+        Assert.Equal("1a", schoolEvent.Location);
+        Assert.Equal("Příjmení jméno", schoolEvent.Teachers[0].Name);
+        Assert.Equal(new DateTimeOffset(2019, 8, 30, 10, 30, 0, TimeSpan.FromHours(2)), schoolEvent.ChangedAt);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("https://school.example/bakalari/api/3/events/my?from=2019-09-01", request.RequestUri!.AbsoluteUri);
+        Assert.Equal("Bearer access", request.Headers.Authorization!.ToString());
+    }
+
+    [Fact]
+    public async Task GetMyEventsSkipsEntriesWithoutAnId()
+    {
+        var handler = StubHandler.Json("""
+            {
+              "Events": [
+                { "Id": "", "Title": "Ignored" },
+                { "Id": "EV1", "Title": "Kept" }
+              ]
+            }
+            """);
+
+        var events = await Client(handler).GetMyEventsAsync(
+            School, "access", new DateOnly(2026, 11, 17), CancellationToken.None);
+
+        var schoolEvent = Assert.Single(events);
+        Assert.Equal("EV1", schoolEvent.Id);
+    }
+
+    [Fact]
     public async Task UnauthorizedResponsesBecomeAuthenticationExceptions()
     {
         var handler = StubHandler.Status(HttpStatusCode.Unauthorized, "{}");

@@ -244,6 +244,70 @@ public sealed class TimetableSyncServiceTests
         Assert.Contains("permanent", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task SyncFetchesMyEventsAndCachesOnlyOverlappingOccurrences()
+    {
+        DateOnly? requestedFrom = null;
+        var harness = new Harness
+        {
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1))),
+                MyEventsHandler = (_, _, from, _) =>
+                {
+                    requestedFrom = from;
+                    return Task.FromResult<IReadOnlyList<SchoolEvent>>(
+                    [
+                        TestData.SchoolEvent(Date, id: "in-range", title: "School trip"),
+                        TestData.SchoolEvent(Date.AddDays(60), id: "out-of-range", title: "Later")
+                    ]);
+                }
+            }
+        };
+
+        var result = await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
+
+        Assert.Equal(SyncOutcome.Success, result.Outcome);
+        Assert.Equal(Date.AddDays(-7), requestedFrom);
+        Assert.Equal(1, harness.Client.MyEventsCalls);
+        var cached = Assert.Single(await harness.Events.GetRangeAsync(
+            harness.Account.Id, Date, Date, CancellationToken.None));
+        Assert.Equal("School trip", cached.Title);
+        Assert.Equal("školní akce", cached.TypeLabel);
+    }
+
+    [Fact]
+    public async Task MyEventsFailureIsAWarningAndKeepsCachedEvents()
+    {
+        var harness = new Harness
+        {
+            Client =
+            {
+                TimetableHandler = (_, _, _, _, _) =>
+                    Task.FromResult(TestData.Snapshot(Date, TimeSpan.FromHours(1))),
+                MyEventsHandler = (_, _, _, _) =>
+                    throw new BakalariApiException("events unavailable", 404)
+            }
+        };
+
+        await harness.Events.ApplySnapshotAsync(
+            harness.Account.Id,
+            Date,
+            Date,
+            [TestData.SchoolEvent(Date)],
+            DateTimeOffset.UtcNow,
+            CancellationToken.None);
+
+        var result = await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
+
+        Assert.Equal(SyncOutcome.PartialSuccess, result.Outcome);
+        Assert.Contains("events", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, result.LessonsAdded);
+        Assert.Single(await harness.Events.GetRangeAsync(
+            harness.Account.Id, Date, Date, CancellationToken.None));
+    }
+
     private sealed class Harness
     {
         public Harness()
@@ -263,6 +327,7 @@ public sealed class TimetableSyncServiceTests
                 Tokens,
                 Client,
                 Lessons,
+                Events,
                 Runs,
                 Settings,
                 reconciler,
@@ -282,6 +347,8 @@ public sealed class TimetableSyncServiceTests
         public FakeBakalariClient Client { get; } = new();
 
         public InMemoryLessonRepository Lessons { get; } = new();
+
+        public InMemorySchoolEventRepository Events { get; } = new();
 
         public InMemorySyncRunStore Runs { get; } = new();
 

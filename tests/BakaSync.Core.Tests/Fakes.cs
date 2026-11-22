@@ -86,8 +86,15 @@ internal sealed class FakeBakalariClient : IBakalariClient
         set;
     }
 
+    public Func<Uri, string, DateOnly, CancellationToken, Task<IReadOnlyList<SchoolEvent>>>? MyEventsHandler
+    {
+        get;
+        set;
+    }
+
     public int RefreshCalls { get; private set; }
     public int TimetableCalls { get; private set; }
+    public int MyEventsCalls { get; private set; }
     public List<string> UsedAccessTokens { get; } = [];
 
     public Task<BakalariLoginResult> LoginAsync(Uri schoolBaseUrl, string username, string password,
@@ -134,6 +141,18 @@ internal sealed class FakeBakalariClient : IBakalariClient
         CancellationToken cancellationToken)
         => SubstitutionsHandler?.Invoke(schoolBaseUrl, accessToken, from, cancellationToken)
            ?? Task.FromResult<IReadOnlyList<Substitution>>([]);
+
+    public Task<IReadOnlyList<SchoolEvent>> GetMyEventsAsync(
+        Uri schoolBaseUrl,
+        string accessToken,
+        DateOnly from,
+        CancellationToken cancellationToken)
+    {
+        MyEventsCalls++;
+        UsedAccessTokens.Add(accessToken);
+        return MyEventsHandler?.Invoke(schoolBaseUrl, accessToken, from, cancellationToken)
+               ?? Task.FromResult<IReadOnlyList<SchoolEvent>>([]);
+    }
 }
 
 internal sealed class InMemoryLessonRepository : ILessonRepository
@@ -206,6 +225,55 @@ internal sealed class InMemoryLessonRepository : ILessonRepository
             Removed = removed,
             Unchanged = unchanged
         });
+    }
+}
+
+internal sealed class InMemorySchoolEventRepository : ISchoolEventRepository
+{
+    private readonly Dictionary<string, SchoolEvent> _events = new(StringComparer.Ordinal);
+
+    public Task<IReadOnlyList<SchoolEvent>> GetRangeAsync(
+        string accountId,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        var result = _events
+            .Where(pair => pair.Key.StartsWith($"{accountId}|", StringComparison.Ordinal))
+            .Select(pair => pair.Value)
+            .Where(schoolEvent => schoolEvent.Overlaps(from, to))
+            .ToArray();
+        return Task.FromResult<IReadOnlyList<SchoolEvent>>(result);
+    }
+
+    public Task ApplySnapshotAsync(
+        string accountId,
+        DateOnly from,
+        DateOnly to,
+        IReadOnlyList<SchoolEvent> events,
+        DateTimeOffset retrievedAtUtc,
+        CancellationToken cancellationToken)
+    {
+        var current = events
+            .Where(schoolEvent => schoolEvent.Overlaps(from, to))
+            .ToDictionary(schoolEvent => schoolEvent.Id, StringComparer.Ordinal);
+
+        foreach (var key in _events
+                     .Where(pair => pair.Key.StartsWith($"{accountId}|", StringComparison.Ordinal))
+                     .Where(pair => pair.Value.Overlaps(from, to))
+                     .Where(pair => !current.ContainsKey(pair.Value.Id))
+                     .Select(pair => pair.Key)
+                     .ToArray())
+        {
+            _events.Remove(key);
+        }
+
+        foreach (var schoolEvent in current.Values)
+        {
+            _events[$"{accountId}|{schoolEvent.Id}"] = schoolEvent;
+        }
+
+        return Task.CompletedTask;
     }
 }
 
@@ -370,6 +438,53 @@ internal static class TestData
         RefreshToken = "refresh-valid",
         ExpiresAtUtc = now.AddHours(1)
     };
+
+    public static SchoolEvent SchoolEvent(
+        DateOnly date,
+        string id = "event-1",
+        string title = "School event",
+        bool wholeDay = false,
+        TimeSpan? offset = null)
+    {
+        var utcOffset = offset ?? TimeSpan.FromHours(1);
+        var startsAt = wholeDay
+            ? new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), utcOffset)
+            : new DateTimeOffset(date.ToDateTime(new TimeOnly(8, 0)), utcOffset);
+        var endsAt = wholeDay
+            ? new DateTimeOffset(date.ToDateTime(new TimeOnly(23, 59)), utcOffset)
+            : startsAt.AddHours(2);
+
+        return new SchoolEvent
+        {
+            Id = id,
+            Title = title,
+            Description = "Event description",
+            Times =
+            [
+                new SchoolEventTime
+                {
+                    WholeDay = wholeDay,
+                    StartsAt = startsAt,
+                    EndsAt = endsAt
+                }
+            ],
+            EventType = new SchoolEventType
+            {
+                Id = "SA",
+                Abbrev = "škol",
+                Name = "školní akce"
+            },
+            Rooms =
+            [
+                new SchoolEventEntity
+                {
+                    Id = "SR",
+                    Abbrev = "1a",
+                    Name = "Room 1a"
+                }
+            ]
+        };
+    }
 
     public static TimetableSnapshot Snapshot(
         DateOnly date,

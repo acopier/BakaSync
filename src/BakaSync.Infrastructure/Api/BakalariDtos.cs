@@ -106,3 +106,30 @@ internal sealed class SubstitutionsDto
     public DateTimeOffset? To { get; set; }
     public List<ChangeDto>? Changes { get; set; }
 }
+
+internal sealed class EventsDto
+{
+    public List<EventDto>? Events { get; set; }
+}
+
+internal sealed class EventDto
+{
+    public string? Id { get; set; }
+    public string? Title { get; set; }
+    public string? Description { get; set; }
+    public List<EventTimeDto>? Times { get; set; }
+    public LookupDto? EventType { get; set; }
+    public List<LookupDto>? Classes { get; set; }
+    public List<LookupDto>? Teachers { get; set; }
+    public List<LookupDto>? Rooms { get; set; }
+    public List<LookupDto>? Students { get; set; }
+    public string? Note { get; set; }
+    public DateTimeOffset? DateChanged { get; set; }
+}
+
+internal sealed class EventTimeDto
+{
+    public bool WholeDay { get; set; }
+    public DateTimeOffset? StartTime { get; set; }
+    public DateTimeOffset? EndTime { get; set; }
+}

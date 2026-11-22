@@ -26,6 +26,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<IAccountStore>(sp => sp.GetRequiredService<SqliteAccountStore>());
         services.TryAddSingleton<SqliteLessonRepository>();
         services.TryAddSingleton<ILessonRepository>(sp => sp.GetRequiredService<SqliteLessonRepository>());
+        services.TryAddSingleton<SqliteSchoolEventRepository>();
+        services.TryAddSingleton<ISchoolEventRepository>(sp => sp.GetRequiredService<SqliteSchoolEventRepository>());
         services.TryAddSingleton<SqliteCalendarMappingStore>();
         services.TryAddSingleton<ICalendarMappingStore>(sp => sp.GetRequiredService<SqliteCalendarMappingStore>());
         services.TryAddSingleton<SqliteSyncRunStore>();

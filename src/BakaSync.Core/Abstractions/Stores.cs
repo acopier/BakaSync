@@ -39,6 +39,13 @@ public interface IBakalariClient
         string accessToken,
         DateOnly from,
         CancellationToken cancellationToken);
+
+    /// <summary>Fetches the signed-in user's events from the supplied date onward.</summary>
+    Task<IReadOnlyList<SchoolEvent>> GetMyEventsAsync(
+        Uri schoolBaseUrl,
+        string accessToken,
+        DateOnly from,
+        CancellationToken cancellationToken);
 }
 
 public interface ITokenStore
@@ -73,6 +80,27 @@ public interface ILessonRepository
         DateOnly from,
         DateOnly to,
         IReadOnlyList<Lesson> lessons,
+        CancellationToken cancellationToken);
+}
+
+public interface ISchoolEventRepository
+{
+    Task<IReadOnlyList<SchoolEvent>> GetRangeAsync(
+        string accountId,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces the cached events that overlap the requested range. Events are
+    /// supplied by the "My Events" endpoint and are not calendar-mapped.
+    /// </summary>
+    Task ApplySnapshotAsync(
+        string accountId,
+        DateOnly from,
+        DateOnly to,
+        IReadOnlyList<SchoolEvent> events,
+        DateTimeOffset retrievedAtUtc,
         CancellationToken cancellationToken);
 }
 

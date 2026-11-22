@@ -1,8 +1,8 @@
 # BakaSync
 
 BakaSync is a native macOS menu-bar and window application that signs in to a
-Bakaláři school server, caches the timetable in SQLite, and optionally mirrors
-lessons into an EventKit calendar.
+Bakaláři school server, caches the timetable and the signed-in user's events in
+SQLite, and optionally mirrors lessons into an EventKit calendar.
 
 It is written entirely in C# on .NET 11 using the `net11.0-macos` target and the
 AppKit/EventKit bindings from the `macos` workload. There is no Swift,
@@ -85,7 +85,9 @@ xattr -dr com.apple.quarantine BakaSync.app
 1. On first launch, enter the school's Bakaláři base URL, username, and password.
    The URL may be pasted from the browser, including a trailing `/login`.
 2. The timetable for the last 7 and next 28 days is downloaded and cached.
-   Today and Week remain readable while offline.
+   `GET /api/3/events/my` is fetched with the same start date, cached, and shown
+   in **Today** and **Week** alongside lessons. Both remain readable while
+   offline.
 3. In **Settings**, enable calendar synchronization, request Calendar access
    explicitly, and choose a writable destination calendar.
 4. Use the menu-bar icon for **Open BakaSync**, **Sync Now**, **Calendar
@@ -105,6 +107,9 @@ foreground and background work cannot overlap.
   recorded by a `BakaSyncId: {mappingKey}` marker in the event notes and in the
   local `calendar_mappings` table.
 - Mapping keys have the form `bakasync:v1:{accountId}:{lessonKey}`.
+- **My Events** are display-only. They are cached and shown next to lessons but
+  are not copied into the managed calendar, so an event that also appears in the
+  timetable cannot produce a duplicate.
 - **Rebuild Calendar** removes only managed events and recreates them from the
   cached timetable. If an event cannot be removed, its mapping is retained so
   the next reconciliation updates it rather than creating a duplicate.
@@ -120,8 +125,8 @@ BakaSync.slnx
 │   ├── Abstractions             platform and persistence contracts
 │   ├── Api                      Bakaláři request/response models
 │   ├── App                      AppSession UI/background facade
-│   ├── Models                   accounts, lessons, sync, settings, calendar
-│   ├── Presentation             timetable text formatting
+│   ├── Models                   accounts, lessons, school events, sync, settings
+│   ├── Presentation             timetable and event text formatting
 │   ├── Sync                     auth session, normalization, reconciliation
 │   └── Validation               school URL and account identifiers
 ├── src/BakaSync.Infrastructure  net11.0, HTTP client and SQLite stores

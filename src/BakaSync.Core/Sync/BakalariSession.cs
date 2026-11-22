@@ -49,6 +49,11 @@ public sealed class BakalariSession
             (token, ct) => _client.GetSubstitutionsAsync(_account.SchoolBaseUrl, token, from, ct),
             cancellationToken);
 
+    public Task<IReadOnlyList<SchoolEvent>> GetMyEventsAsync(DateOnly from, CancellationToken cancellationToken)
+        => ExecuteAsync(
+            (token, ct) => _client.GetMyEventsAsync(_account.SchoolBaseUrl, token, from, ct),
+            cancellationToken);
+
     private async Task<T> ExecuteAsync<T>(
         Func<string, CancellationToken, Task<T>> action,
         CancellationToken cancellationToken)

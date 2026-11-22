@@ -151,6 +151,59 @@ public sealed class SqliteStoreTests
     }
 
     [Fact]
+    public async Task SchoolEventRepositoryCachesAndFiltersEventsByDate()
+    {
+        using var temp = new TempDatabase();
+        var repository = new SqliteSchoolEventRepository(temp.Database);
+        var first = TestData.SchoolEvent(Date, id: "first", title: "School trip");
+        var later = TestData.SchoolEvent(Date.AddDays(10), id: "later", title: "Later event");
+
+        await repository.ApplySnapshotAsync(
+            "acct-1",
+            Date.AddDays(-30),
+            Date.AddDays(30),
+            [first, later],
+            Seen,
+            CancellationToken.None);
+
+        var cached = Assert.Single(await repository.GetRangeAsync(
+            "acct-1", Date, Date, CancellationToken.None));
+        Assert.Equal("School trip", cached.Title);
+        Assert.Equal("Event description", cached.Description);
+        Assert.Equal("školní akce", cached.TypeLabel);
+        Assert.Equal("1a", cached.Location);
+        Assert.Equal(TimeSpan.FromHours(1), cached.Times[0].StartsAt.Offset);
+        Assert.Empty(await repository.GetRangeAsync("acct-2", Date, Date, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task SchoolEventSnapshotReplacesStaleEventsInTheRange()
+    {
+        using var temp = new TempDatabase();
+        var repository = new SqliteSchoolEventRepository(temp.Database);
+
+        await repository.ApplySnapshotAsync(
+            "acct-1",
+            Date,
+            Date,
+            [TestData.SchoolEvent(Date, id: "old", title: "Old event")],
+            Seen,
+            CancellationToken.None);
+        await repository.ApplySnapshotAsync(
+            "acct-1",
+            Date,
+            Date,
+            [TestData.SchoolEvent(Date, id: "new", title: "New event")],
+            Seen,
+            CancellationToken.None);
+
+        var cached = Assert.Single(await repository.GetRangeAsync(
+            "acct-1", Date, Date, CancellationToken.None));
+        Assert.Equal("new", cached.Id);
+        Assert.Equal("New event", cached.Title);
+    }
+
+    [Fact]
     public async Task CalendarMappingsCanBeSavedReadAndDeleted()
     {
         using var temp = new TempDatabase();
@@ -209,11 +262,19 @@ public sealed class SqliteStoreTests
         using var temp = new TempDatabase();
         var accounts = new SqliteAccountStore(temp.Database);
         var lessons = new SqliteLessonRepository(temp.Database);
+        var events = new SqliteSchoolEventRepository(temp.Database);
         var mappings = new SqliteCalendarMappingStore(temp.Database);
         var runs = new SqliteSyncRunStore(temp.Database);
 
         await accounts.SaveAsync(TestData.Account(), makeActive: true, CancellationToken.None);
         await lessons.ApplySnapshotAsync("acct-1", Date, Date, [Lesson("one", "h")], CancellationToken.None);
+        await events.ApplySnapshotAsync(
+            "acct-1",
+            Date,
+            Date,
+            [TestData.SchoolEvent(Date)],
+            Seen,
+            CancellationToken.None);
         await mappings.SaveAsync(new CalendarMapping
         {
             AccountId = "acct-1",
@@ -235,6 +296,7 @@ public sealed class SqliteStoreTests
         await accounts.DeleteAsync("acct-1", CancellationToken.None);
 
         Assert.Empty(await lessons.GetRangeAsync("acct-1", Date, Date, CancellationToken.None));
+        Assert.Empty(await events.GetRangeAsync("acct-1", Date, Date, CancellationToken.None));
         Assert.Empty(await mappings.GetForAccountAsync("acct-1", CancellationToken.None));
         Assert.Empty(await runs.GetRecentAsync("acct-1", 10, CancellationToken.None));
     }

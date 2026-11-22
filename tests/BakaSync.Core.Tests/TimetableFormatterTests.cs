@@ -53,6 +53,33 @@ public sealed class TimetableFormatterTests
     }
 
     [Fact]
+    public void FormatDayListsSchoolEventsAlongsideLessons()
+    {
+        var lessons = new[] { Lesson(1, 8, "M", "101", "No") };
+        var schoolEvent = TestData.SchoolEvent(Date, title: "School trip", wholeDay: true);
+
+        var text = TimetableFormatter.FormatDay(Date, lessons, [schoolEvent]);
+
+        Assert.Contains("Events", text);
+        Assert.Contains("All day", text);
+        Assert.Contains("School trip", text);
+        Assert.Contains("školní akce", text);
+        Assert.Contains("Event description", text);
+    }
+
+    [Fact]
+    public void FormatWeekIncludesEventOnlyDays()
+    {
+        var monday = Date;
+        var schoolEvent = TestData.SchoolEvent(monday.AddDays(1), title: "School trip");
+
+        var text = TimetableFormatter.FormatWeek(monday, [], [schoolEvent]);
+
+        Assert.Contains("School trip", text);
+        Assert.Contains("No lessons", text);
+    }
+
+    [Fact]
     public void FormatSyncHistoryShowsCountsAndMessages()
     {
         var run = new SyncRun

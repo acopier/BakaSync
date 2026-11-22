@@ -11,6 +11,7 @@ public sealed class AppSessionTests
     private readonly FakeTokenStore _tokens = new();
     private readonly FakeBakalariClient _client = new();
     private readonly InMemoryLessonRepository _lessons = new();
+    private readonly InMemorySchoolEventRepository _events = new();
     private readonly InMemorySyncRunStore _runs = new();
     private readonly InMemorySettingsStore _settings = new();
     private readonly FakeCalendarService _calendar = new();
@@ -140,6 +141,27 @@ public sealed class AppSessionTests
         Assert.Equal(failDeletes ? 0 : 1, _calendar.Deletes.Count);
     }
 
+    [Fact]
+    public async Task EventsAreReadFromTheActiveAccountsCache()
+    {
+        var account = await SeedSignedInAccountAsync();
+        var date = new DateOnly(2026, 11, 17);
+        await _events.ApplySnapshotAsync(
+            account.Id,
+            date,
+            date,
+            [TestData.SchoolEvent(date, title: "School trip")],
+            _time.GetUtcNow(),
+            CancellationToken.None);
+
+        var session = CreateSession();
+        await session.InitializeAsync(CancellationToken.None);
+
+        var schoolEvent = Assert.Single(await session.GetEventsAsync(date, date, CancellationToken.None));
+        Assert.Equal("School trip", schoolEvent.Title);
+        Assert.Equal("školní akce", schoolEvent.TypeLabel);
+    }
+
     private async Task<Account> SeedSignedInAccountAsync()
     {
         var account = TestData.Account();
@@ -168,6 +190,7 @@ public sealed class AppSessionTests
             _tokens,
             _client,
             _lessons,
+            _events,
             _runs,
             _settings,
             calendar,
@@ -180,6 +203,7 @@ public sealed class AppSessionTests
             _tokens,
             _client,
             _lessons,
+            _events,
             _runs,
             _settings,
             _calendar,

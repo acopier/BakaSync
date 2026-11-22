@@ -90,7 +90,7 @@ public sealed class SqliteAccountStore : IAccountStore
         await using var connection = _database.Open();
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-        foreach (var table in new[] { "lessons", "calendar_mappings", "sync_runs", "accounts" })
+        foreach (var table in new[] { "lessons", "school_events", "calendar_mappings", "sync_runs", "accounts" })
         {
             var column = table == "accounts" ? "id" : "account_id";
             await using var command = connection.Command(

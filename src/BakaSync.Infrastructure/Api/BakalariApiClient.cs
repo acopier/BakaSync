@@ -168,6 +168,27 @@ public sealed class BakalariApiClient : IBakalariClient
         ];
     }
 
+    public async Task<IReadOnlyList<SchoolEvent>> GetMyEventsAsync(
+        Uri schoolBaseUrl,
+        string accessToken,
+        DateOnly from,
+        CancellationToken cancellationToken)
+    {
+        var date = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var dto = await GetJsonAsync<EventsDto>(
+            schoolBaseUrl,
+            $"api/3/events/my?from={date}",
+            accessToken,
+            cancellationToken);
+
+        return
+        [
+            .. (dto.Events ?? [])
+            .Where(schoolEvent => !string.IsNullOrWhiteSpace(schoolEvent.Id))
+            .Select(MapEvent)
+        ];
+    }
+
     private async Task<BakalariLoginResult> LoginCoreAsync(
         Uri schoolBaseUrl,
         FormUrlEncodedContent form,
@@ -363,6 +384,49 @@ public sealed class BakalariApiClient : IBakalariClient
             };
         }
     }
+
+    private static SchoolEvent MapEvent(EventDto dto) => new()
+    {
+        Id = dto.Id!,
+        Title = string.IsNullOrWhiteSpace(dto.Title) ? "Event" : dto.Title.Trim(),
+        Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description,
+        Times =
+        [
+            .. (dto.Times ?? [])
+                .Where(time => time.StartTime is not null && time.EndTime is not null)
+                .Select(time => new SchoolEventTime
+                {
+                    WholeDay = time.WholeDay,
+                    StartsAt = time.StartTime!.Value,
+                    EndsAt = time.EndTime!.Value
+                })
+        ],
+        EventType = dto.EventType is null
+            ? null
+            : new SchoolEventType
+            {
+                Id = dto.EventType.Id,
+                Abbrev = dto.EventType.Abbrev,
+                Name = dto.EventType.Name
+            },
+        Classes = MapEntities(dto.Classes),
+        Teachers = MapEntities(dto.Teachers),
+        Rooms = MapEntities(dto.Rooms),
+        Students = MapEntities(dto.Students),
+        Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note,
+        ChangedAt = dto.DateChanged
+    };
+
+    private static IReadOnlyList<SchoolEventEntity> MapEntities(IEnumerable<LookupDto>? items) =>
+    [
+        .. (items ?? [])
+            .Select(item => new SchoolEventEntity
+            {
+                Id = item.Id,
+                Abbrev = item.Abbrev,
+                Name = item.Name
+            })
+    ];
 
     private static TimetableChange? MapChange(ChangeDto? dto) => dto is null
         ? null

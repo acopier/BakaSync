@@ -16,6 +16,7 @@ public sealed class AppSession
     private readonly ITokenStore _tokens;
     private readonly IBakalariClient _client;
     private readonly ILessonRepository _lessons;
+    private readonly ISchoolEventRepository _events;
     private readonly ISyncRunStore _runs;
     private readonly ISettingsStore _settingsStore;
     private readonly ICalendarService _calendar;
@@ -32,6 +33,7 @@ public sealed class AppSession
         ITokenStore tokens,
         IBakalariClient client,
         ILessonRepository lessons,
+        ISchoolEventRepository events,
         ISyncRunStore runs,
         ISettingsStore settingsStore,
         ICalendarService calendar,
@@ -45,6 +47,7 @@ public sealed class AppSession
         _tokens = tokens;
         _client = client;
         _lessons = lessons;
+        _events = events;
         _runs = runs;
         _settingsStore = settingsStore;
         _calendar = calendar;
@@ -266,6 +269,14 @@ public sealed class AppSession
         => CurrentAccount is null
             ? Task.FromResult<IReadOnlyList<Lesson>>([])
             : _lessons.GetRangeAsync(CurrentAccount.Id, from, to, cancellationToken);
+
+    public Task<IReadOnlyList<SchoolEvent>> GetEventsAsync(
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+        => CurrentAccount is null
+            ? Task.FromResult<IReadOnlyList<SchoolEvent>>([])
+            : _events.GetRangeAsync(CurrentAccount.Id, from, to, cancellationToken);
 
     public Task<IReadOnlyList<SyncRun>> GetRecentRunsAsync(int limit, CancellationToken cancellationToken)
         => CurrentAccount is null

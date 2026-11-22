@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 namespace BakaSync.Core.Sync;
 
 /// <summary>
-/// Idempotent timetable synchronization. Safe to invoke from the foreground,
-/// a manual action, or an OS background scheduler.
+/// Idempotent timetable and school-event synchronization. Safe to invoke from
+/// the foreground, a manual action, or an OS background scheduler.
 /// </summary>
 public sealed class TimetableSyncService
 {
@@ -14,6 +14,7 @@ public sealed class TimetableSyncService
     private readonly ITokenStore _tokens;
     private readonly IBakalariClient _client;
     private readonly ILessonRepository _lessons;
+    private readonly ISchoolEventRepository _events;
     private readonly ISyncRunStore _runs;
     private readonly ISettingsStore _settings;
     private readonly CalendarReconciler _calendar;
@@ -27,6 +28,7 @@ public sealed class TimetableSyncService
         ITokenStore tokens,
         IBakalariClient client,
         ILessonRepository lessons,
+        ISchoolEventRepository events,
         ISyncRunStore runs,
         ISettingsStore settings,
         CalendarReconciler calendar,
@@ -38,6 +40,7 @@ public sealed class TimetableSyncService
         _tokens = tokens;
         _client = client;
         _lessons = lessons;
+        _events = events;
         _runs = runs;
         _settings = settings;
         _calendar = calendar;
@@ -103,6 +106,27 @@ public sealed class TimetableSyncService
 
             var normalized = _normalizer.Normalize(account, snapshot, substitutions, _time.GetUtcNow());
             var diff = await _lessons.ApplySnapshotAsync(account.Id, from, to, normalized, cancellationToken);
+
+            try
+            {
+                var schoolEvents = await session.GetMyEventsAsync(from, cancellationToken);
+                await _events.ApplySnapshotAsync(
+                    account.Id,
+                    from,
+                    to,
+                    schoolEvents,
+                    _time.GetUtcNow(),
+                    cancellationToken);
+            }
+            catch (BakalariAuthenticationException)
+            {
+                throw;
+            }
+            catch (BakalariException ex)
+            {
+                warning ??= "My events could not be loaded.";
+                _log.LogDebug(ex, "My events unavailable");
+            }
 
             var calendarResult = new CalendarReconcileResult();
             if (settings.CalendarSyncEnabled)

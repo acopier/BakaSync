@@ -170,7 +170,7 @@ public sealed class AppHost : IDisposable
                 return;
             }
 
-            _log.LogInformation("Timetable is stale; synchronizing after activation");
+            _log.LogInformation("Cached school data is stale; synchronizing after activation");
             await _session
                 .SyncNowAsync(SyncTrigger.Foreground, CancellationToken.None)
                 .ConfigureAwait(false);

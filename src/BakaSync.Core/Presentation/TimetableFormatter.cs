@@ -10,27 +10,45 @@ namespace BakaSync.Core.Presentation;
 /// </summary>
 public static class TimetableFormatter
 {
-    public static string FormatDay(DateOnly date, IReadOnlyList<Lesson> lessons)
+    public static string FormatDay(
+        DateOnly date,
+        IReadOnlyList<Lesson> lessons,
+        IReadOnlyList<SchoolEvent>? events = null)
     {
         var builder = new StringBuilder();
         builder.AppendLine(date.ToString("dddd, d. MMMM yyyy", CultureInfo.CurrentCulture));
 
+        var occurrences = OccurrencesOn(events, date);
         if (lessons.Count == 0)
         {
             builder.AppendLine();
             builder.AppendLine("No lessons.");
-            return builder.ToString();
+        }
+        else
+        {
+            foreach (var lesson in lessons.OrderBy(l => l.PeriodNumber).ThenBy(l => l.StartsAt))
+            {
+                AppendLesson(builder, lesson);
+            }
         }
 
-        foreach (var lesson in lessons.OrderBy(l => l.PeriodNumber).ThenBy(l => l.StartsAt))
+        if (occurrences.Count > 0)
         {
-            AppendLesson(builder, lesson);
+            builder.AppendLine();
+            builder.AppendLine("Events");
+            foreach (var occurrence in occurrences)
+            {
+                AppendEvent(builder, occurrence);
+            }
         }
 
         return builder.ToString().TrimEnd();
     }
 
-    public static string FormatWeek(DateOnly anchor, IReadOnlyList<Lesson> lessons)
+    public static string FormatWeek(
+        DateOnly anchor,
+        IReadOnlyList<Lesson> lessons,
+        IReadOnlyList<SchoolEvent>? events = null)
     {
         var monday = StartOfWeek(anchor);
         var builder = new StringBuilder();
@@ -43,8 +61,9 @@ public static class TimetableFormatter
                 .OrderBy(l => l.PeriodNumber)
                 .ThenBy(l => l.StartsAt)
                 .ToArray();
+            var dayEvents = OccurrencesOn(events, date);
 
-            if (dayLessons.Length == 0 && date < DateOnly.FromDateTime(DateTime.Today))
+            if (dayLessons.Length == 0 && dayEvents.Count == 0 && date < DateOnly.FromDateTime(DateTime.Today))
             {
                 continue;
             }
@@ -58,12 +77,23 @@ public static class TimetableFormatter
             if (dayLessons.Length == 0)
             {
                 builder.AppendLine("  No lessons.");
-                continue;
+            }
+            else
+            {
+                foreach (var lesson in dayLessons)
+                {
+                    AppendLesson(builder, lesson);
+                }
             }
 
-            foreach (var lesson in dayLessons)
+            if (dayEvents.Count > 0)
             {
-                AppendLesson(builder, lesson);
+                builder.AppendLine();
+                builder.AppendLine("  Events");
+                foreach (var occurrence in dayEvents)
+                {
+                    AppendEvent(builder, occurrence);
+                }
             }
         }
 
@@ -130,4 +160,49 @@ public static class TimetableFormatter
             builder.AppendLine($"      Topic: {lesson.Theme}");
         }
     }
+
+    private static IReadOnlyList<EventOccurrence> OccurrencesOn(
+        IReadOnlyList<SchoolEvent>? events,
+        DateOnly date) =>
+    [
+        .. (events ?? [])
+            .SelectMany(schoolEvent => schoolEvent.TimesOn(date)
+                .Select(time => new EventOccurrence(schoolEvent, time)))
+            .OrderBy(occurrence => occurrence.Time.WholeDay ? 0 : 1)
+            .ThenBy(occurrence => occurrence.Time.StartsAt)
+    ];
+
+    private static void AppendEvent(StringBuilder builder, EventOccurrence occurrence)
+    {
+        var time = occurrence.Time.WholeDay
+            ? "All day"
+            : $"{occurrence.Time.StartsAt.ToLocalTime():HH:mm}-{occurrence.Time.EndsAt.ToLocalTime():HH:mm}";
+        var type = string.IsNullOrWhiteSpace(occurrence.Event.TypeLabel)
+            ? string.Empty
+            : $" · {occurrence.Event.TypeLabel}";
+
+        builder.AppendLine($"  {time,-10} {occurrence.Event.Title}{type}");
+
+        var details = new List<string>();
+        if (!string.IsNullOrWhiteSpace(occurrence.Event.Location))
+        {
+            details.Add(occurrence.Event.Location);
+        }
+
+        if (!string.IsNullOrWhiteSpace(occurrence.Event.Description))
+        {
+            details.Add(occurrence.Event.Description);
+        }
+        else if (!string.IsNullOrWhiteSpace(occurrence.Event.Note))
+        {
+            details.Add(occurrence.Event.Note);
+        }
+
+        if (details.Count > 0)
+        {
+            builder.AppendLine($"             {string.Join(" · ", details)}");
+        }
+    }
+
+    private readonly record struct EventOccurrence(SchoolEvent Event, SchoolEventTime Time);
 }
