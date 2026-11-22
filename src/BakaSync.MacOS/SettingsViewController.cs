@@ -82,47 +82,53 @@ public sealed class SettingsViewController : NSViewController
         _calendarHint = Ui.WrappingSecondary(string.Empty, new CGRect(24, 364, 832, 40));
 
         _includeCanceled = Ui.Checkbox(
-            "Include canceled lessons in the calendar",
+            "Include canceled lessons",
             new CGRect(24, 410, 420, 24),
             value: true,
             UpdateCalendarControls);
 
+        var daySection = Ui.Label("Today and Week", new CGRect(24, 438, 390, 22));
+        daySection.Font = Ui.Bold;
+
         _showMyEvents = Ui.Checkbox(
-            "Show My Events in Today and Week",
-            new CGRect(24, 438, 420, 24),
+            "Show My Events",
+            new CGRect(24, 466, 390, 24),
             value: true,
             () => { });
 
         _countFullDayAbsence = Ui.Checkbox(
-            "Count full-day class absence as no learning",
-            new CGRect(24, 466, 420, 24),
+            "Count full-day absence as no learning",
+            new CGRect(24, 494, 390, 24),
             value: true,
             () => { });
 
         _countPartialAbsence = Ui.Checkbox(
             "Count partial class absence",
-            new CGRect(24, 494, 420, 24),
+            new CGRect(24, 522, 390, 24),
             value: true,
             () => { });
 
+        var extrasSection = Ui.Label("Calendar extras", new CGRect(470, 410, 390, 22));
+        extrasSection.Font = Ui.Bold;
+
         _syncMyEventsToCalendar = Ui.Checkbox(
-            "Add My Events to the managed calendar",
+            "Add My Events",
             new CGRect(470, 438, 390, 24),
             value: false,
             UpdateCalendarControls);
 
         _showAbsenceInCalendar = Ui.Checkbox(
-            "Add class absence markers to the calendar",
+            "Add class absence markers",
             new CGRect(470, 466, 390, 24),
             value: false,
             UpdateCalendarControls);
 
-        var saveButton = Ui.Button("Save", new CGRect(24, 524, 100, 32), () => _ = SaveAsync());
-        var rebuildButton = Ui.Button("Rebuild Calendar", new CGRect(132, 456, 160, 32),
+        var saveButton = Ui.Button("Save", new CGRect(470, 494, 100, 32), () => _ = SaveAsync());
+        var rebuildButton = Ui.Button("Rebuild Calendar", new CGRect(578, 494, 160, 32),
             () => _ = RebuildCalendarAsync());
 
         _status = NSTextField.CreateWrappingLabel(string.Empty);
-        _status.Frame = new CGRect(24, 500, 832, 55);
+        _status.Frame = new CGRect(24, 572, 832, 40);
         _status.Font = Ui.Body;
         _status.TextColor = NSColor.SecondaryLabel;
         _status.MaximumNumberOfLines = 0;
@@ -131,7 +137,7 @@ public sealed class SettingsViewController : NSViewController
             "Database: " + AppPaths.DatabasePath + "\n" +
             "Log: " + AppPaths.LogPath + "\n" +
             "Signing out removes the local cache, tokens and BakaSync calendar mappings.",
-            new CGRect(24, 570, 832, 55));
+            new CGRect(24, 620, 832, 55));
 
         view.AddSubview(heading);
         view.AddSubview(subtitle);
@@ -153,6 +159,8 @@ public sealed class SettingsViewController : NSViewController
         view.AddSubview(_permissionLabel);
         view.AddSubview(_calendarHint);
         view.AddSubview(_includeCanceled);
+        view.AddSubview(daySection);
+        view.AddSubview(extrasSection);
         view.AddSubview(_showMyEvents);
         view.AddSubview(_countFullDayAbsence);
         view.AddSubview(_countPartialAbsence);
