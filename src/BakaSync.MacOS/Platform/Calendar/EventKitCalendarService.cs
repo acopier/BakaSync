@@ -122,9 +122,9 @@ public sealed class EventKitCalendarService : ICalendarService
             var startLocal = model.StartsAt.ToLocalTime().Date;
             var endLocal = model.EndsAt.ToLocalTime().Date;
 
-            // EventKit all-day ranges use an exclusive end date. An API end at
-            // 23:59 on one day therefore becomes the following local midnight.
-            var exclusiveEnd = endLocal.AddDays(1);
+            // Bakaláři already supplies the covered end date, including 23:59.
+            // Do not add another day here: that makes Calendar show the range
+            // spilling into the day after the event.
 
             var localCalendar = NSCalendar.CurrentCalendar;
             var startComponents = localCalendar.Components(
@@ -140,12 +140,12 @@ public sealed class EventKitCalendarService : ICalendarService
             var endComponents = localCalendar.Components(
                 NSCalendarUnit.Year | NSCalendarUnit.Month | NSCalendarUnit.Day,
                 NSDate.Now);
-            endComponents.Year = exclusiveEnd.Year;
-            endComponents.Month = exclusiveEnd.Month;
-            endComponents.Day = exclusiveEnd.Day;
-            endComponents.Hour = 0;
-            endComponents.Minute = 0;
-            endComponents.Second = 0;
+            endComponents.Year = endLocal.Year;
+            endComponents.Month = endLocal.Month;
+            endComponents.Day = endLocal.Day;
+            endComponents.Hour = 23;
+            endComponents.Minute = 59;
+            endComponents.Second = 59;
 
             calendarEvent.StartDate = localCalendar.DateFromComponents(startComponents);
             calendarEvent.EndDate = localCalendar.DateFromComponents(endComponents);

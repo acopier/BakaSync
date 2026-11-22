@@ -88,8 +88,9 @@ public sealed class CalendarReconcilerTests
         Assert.Equal(2, _calendar.Upserts.Count);
         Assert.Contains(_calendar.Upserts, write => write.Title == "School trip");
         Assert.Contains(_calendar.Upserts, write => write.Title == "PARTIAL ABSENCE · Class absence");
-        Assert.Contains(_calendar.Upserts, write => write.Title == "School trip" && write.IsAllDay);
-        Assert.Contains(_calendar.Upserts, write => write.Title == "PARTIAL ABSENCE · Class absence" && !write.IsAllDay);
+        Assert.Contains(_calendar.Upserts, write => write is { Title: "School trip", IsAllDay: true });
+        Assert.Contains(_calendar.Upserts,
+            write => write is { Title: "PARTIAL ABSENCE · Class absence", IsAllDay: false });
         Assert.All(_calendar.Upserts, write => Assert.Contains("BakaSyncId:", write.Notes));
     }
 
