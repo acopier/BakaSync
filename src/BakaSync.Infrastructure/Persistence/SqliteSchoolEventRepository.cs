@@ -72,7 +72,9 @@ public sealed class SqliteSchoolEventRepository : ISchoolEventRepository
         var current = new Dictionary<string, SchoolEvent>(StringComparer.Ordinal);
         foreach (var schoolEvent in events)
         {
-            if (!string.IsNullOrWhiteSpace(schoolEvent.Id) && schoolEvent.Overlaps(from, to))
+            if (!string.IsNullOrWhiteSpace(schoolEvent.Id)
+                && schoolEvent.Times.Count > 0
+                && schoolEvent.Overlaps(from, to))
             {
                 current[schoolEvent.Id] = schoolEvent;
             }
@@ -124,9 +126,15 @@ public sealed class SqliteSchoolEventRepository : ISchoolEventRepository
             {
                 var payload = JsonSerializer.Serialize(schoolEvent, JsonOptions);
                 var parameters = insert.Parameters;
+                var times = schoolEvent.Times;
+                if (times.Count == 0)
+                {
+                    continue;
+                }
+
                 parameters["$event"].Value = schoolEvent.Id;
-                parameters["$first"].Value = SqliteValue.Date(schoolEvent.Times.Min(time => time.StartDate));
-                parameters["$last"].Value = SqliteValue.Date(schoolEvent.Times.Max(time => time.EndDate));
+                parameters["$first"].Value = SqliteValue.Date(times.Min(time => time.StartDate));
+                parameters["$last"].Value = SqliteValue.Date(times.Max(time => time.EndDate));
                 parameters["$payload"].Value = payload;
                 parameters["$hash"].Value = Hash(payload);
                 parameters["$seen"].Value = SqliteValue.Timestamp(retrievedAtUtc);

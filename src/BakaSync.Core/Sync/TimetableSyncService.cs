@@ -125,7 +125,12 @@ public sealed class TimetableSyncService
             catch (BakalariException ex)
             {
                 warning ??= "My events could not be loaded.";
-                _log.LogDebug(ex, "My events unavailable");
+                _log.LogWarning(ex, "My events unavailable: {Message}", ex.Message);
+            }
+            catch (Exception ex)
+            {
+                warning ??= "My events could not be cached.";
+                _log.LogError(ex, "My events cache failed after API fetch");
             }
 
             var calendarResult = new CalendarReconcileResult();

@@ -177,6 +177,30 @@ public sealed class SqliteStoreTests
     }
 
     [Fact]
+    public async Task SchoolEventRepositoryIgnoresEntriesWithoutValidTimes()
+    {
+        using var temp = new TempDatabase();
+        var repository = new SqliteSchoolEventRepository(temp.Database);
+        var noTimes = new SchoolEvent
+        {
+            Id = "not-schedulable",
+            Title = "Missing times",
+            Times = []
+        };
+
+        await repository.ApplySnapshotAsync(
+            "acct-1",
+            Date,
+            Date,
+            [noTimes],
+            Seen,
+            CancellationToken.None);
+
+        Assert.Empty(await repository.GetRangeAsync(
+            "acct-1", Date, Date, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task SchoolEventSnapshotReplacesStaleEventsInTheRange()
     {
         using var temp = new TempDatabase();
