@@ -115,9 +115,46 @@ public sealed class EventKitCalendarService : ICalendarService
         calendarEvent.Title = model.Title;
         calendarEvent.Location = model.Location ?? string.Empty;
         calendarEvent.Notes = model.Notes ?? string.Empty;
-        calendarEvent.AllDay = false;
-        calendarEvent.StartDate = NSDate.FromTimeIntervalSince1970(model.StartsAt.ToUnixTimeSeconds());
-        calendarEvent.EndDate = NSDate.FromTimeIntervalSince1970(model.EndsAt.ToUnixTimeSeconds());
+        calendarEvent.AllDay = model.IsAllDay;
+
+        if (model.IsAllDay)
+        {
+            var startLocal = model.StartsAt.ToLocalTime().Date;
+            var endLocal = model.EndsAt.ToLocalTime().Date;
+
+            // EventKit all-day ranges use an exclusive end date. An API end at
+            // 23:59 on one day therefore becomes the following local midnight.
+            var exclusiveEnd = endLocal.AddDays(1);
+
+            var localCalendar = NSCalendar.CurrentCalendar;
+            var startComponents = localCalendar.Components(
+                NSCalendarUnit.Year | NSCalendarUnit.Month | NSCalendarUnit.Day,
+                NSDate.Now);
+            startComponents.Year = startLocal.Year;
+            startComponents.Month = startLocal.Month;
+            startComponents.Day = startLocal.Day;
+            startComponents.Hour = 0;
+            startComponents.Minute = 0;
+            startComponents.Second = 0;
+
+            var endComponents = localCalendar.Components(
+                NSCalendarUnit.Year | NSCalendarUnit.Month | NSCalendarUnit.Day,
+                NSDate.Now);
+            endComponents.Year = exclusiveEnd.Year;
+            endComponents.Month = exclusiveEnd.Month;
+            endComponents.Day = exclusiveEnd.Day;
+            endComponents.Hour = 0;
+            endComponents.Minute = 0;
+            endComponents.Second = 0;
+
+            calendarEvent.StartDate = localCalendar.DateFromComponents(startComponents);
+            calendarEvent.EndDate = localCalendar.DateFromComponents(endComponents);
+        }
+        else
+        {
+            calendarEvent.StartDate = NSDate.FromTimeIntervalSince1970(model.StartsAt.ToUnixTimeSeconds());
+            calendarEvent.EndDate = NSDate.FromTimeIntervalSince1970(model.EndsAt.ToUnixTimeSeconds());
+        }
 
         if (!Store.SaveEvent(calendarEvent, EKSpan.ThisEvent, commit: true, out var error))
         {

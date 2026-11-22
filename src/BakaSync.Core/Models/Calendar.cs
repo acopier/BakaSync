@@ -25,6 +25,7 @@ public sealed record CalendarEvent
     public string? Notes { get; init; }
     public string? CalendarId { get; init; }
     public bool IsCanceled { get; init; }
+    public bool IsAllDay { get; init; }
 }
 
 public sealed record CalendarWriteResult(string EventId, string? CalendarId);

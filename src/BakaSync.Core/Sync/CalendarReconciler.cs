@@ -86,7 +86,7 @@ public sealed class CalendarReconciler
                         occurrence.StartsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
                         occurrence.EndsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
                         settings.CalendarId,
-                        "school-event");
+                        occurrence.WholeDay ? "school-event-allday" : "school-event-timed");
                     var notes = string.Join(Environment.NewLine,
                         new[]
                         {
@@ -104,7 +104,8 @@ public sealed class CalendarReconciler
                         EndsAt = occurrence.EndsAt,
                         Location = schoolEvent.Location,
                         Notes = notes,
-                        CalendarId = settings.CalendarId
+                        CalendarId = settings.CalendarId,
+                        IsAllDay = occurrence.WholeDay
                     }));
                 }
             }
