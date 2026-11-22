@@ -414,8 +414,25 @@ public sealed class BakalariApiClient : IBakalariClient
         Rooms = MapEntities(dto.Rooms),
         Students = MapEntities(dto.Students),
         Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note,
-        ChangedAt = dto.DateChanged
+        ChangedAt = ParseOptionalTimestamp(dto.DateChanged)
     };
+
+    private static DateTimeOffset? ParseOptionalTimestamp(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture,
+                DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.RoundtripKind, out var parsed)
+            && parsed.Year > 1)
+        {
+            return parsed;
+        }
+
+        return null;
+    }
 
     private static IReadOnlyList<SchoolEventEntity> MapEntities(IEnumerable<LookupDto>? items) =>
     [

@@ -124,7 +124,7 @@ internal sealed class EventDto
     public List<LookupDto>? Rooms { get; set; }
     public List<LookupDto>? Students { get; set; }
     public string? Note { get; set; }
-    public DateTimeOffset? DateChanged { get; set; }
+    public string? DateChanged { get; set; }
 }
 
 internal sealed class EventTimeDto

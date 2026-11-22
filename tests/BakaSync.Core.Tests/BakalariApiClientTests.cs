@@ -236,6 +236,34 @@ public sealed class BakalariApiClientTests
     }
 
     [Fact]
+    public async Task GetMyEventsAcceptsTheServerDateChangedSentinel()
+    {
+        var handler = StubHandler.Json("""
+            {
+              "Events": [
+                {
+                  "Id": "ZMAVP",
+                  "Title": "Ředitelské volno",
+                  "Times": [{
+                    "WholeDay": true,
+                    "StartTime": "2026-11-16T00:00:00+01:00",
+                    "EndTime": "2026-11-16T23:59:00+01:00"
+                  }],
+                  "DateChanged": "0001-01-01T00:00:00+01:00"
+                }
+              ]
+            }
+            """);
+
+        var events = await Client(handler).GetMyEventsAsync(
+            School, "access", new DateOnly(2026, 11, 15), CancellationToken.None);
+
+        var schoolEvent = Assert.Single(events);
+        Assert.Equal("ZMAVP", schoolEvent.Id);
+        Assert.Null(schoolEvent.ChangedAt);
+    }
+
+    [Fact]
     public async Task GetMyEventsSkipsEntriesWithoutAnId()
     {
         var handler = StubHandler.Json("""
