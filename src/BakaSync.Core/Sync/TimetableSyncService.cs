@@ -66,8 +66,11 @@ public sealed class TimetableSyncService
             accountId = account.Id;
             var settings = (await _settings.GetAsync(cancellationToken)).Normalize();
             var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
-            var from = today.AddDays(-settings.SyncPastDays);
-            var to = today.AddDays(settings.SyncFutureDays);
+
+            // Czech school year: 1 September through 30 June. The permanent
+            // timetable supplies every ordinary week; actual timetable days
+            // below replace/override it as exceptions.
+            var (from, to) = SchoolYear.RangeContaining(today);
 
             var session = new BakalariSession(_client, _tokens, account, _time);
             var snapshot = await session.GetTimetableAsync(from, to, cancellationToken);

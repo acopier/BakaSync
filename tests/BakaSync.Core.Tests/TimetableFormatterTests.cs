@@ -121,6 +121,95 @@ public sealed class TimetableFormatterTests
     }
 
     [Fact]
+    public void TimetableMergeUsesPermanentOnlyForMissingDays()
+    {
+        var monday = new DateOnly(2026, 11, 23);
+        var permanent = new TimetableSnapshot
+        {
+            Hours =
+            [
+                new TimetableHour { Id = 1, Caption = "1", BeginTime = "8:00", EndTime = "8:45" }
+            ],
+            Days =
+            [
+                new TimetableDay
+                {
+                    Date = monday,
+                    DayType = "WorkDay",
+                    Atoms =
+                    [
+                        new TimetableAtom { HourId = 1, SubjectAbbrev = "M" }
+                    ]
+                }
+            ]
+        };
+
+        var merged = TimetableMerge.FillMissing(
+            new TimetableSnapshot { Hours = [], Days = [] },
+            permanent,
+            monday,
+            monday);
+
+        Assert.Single(merged.Days);
+        Assert.Equal("M", merged.Days[0].Atoms[0].SubjectAbbrev);
+    }
+
+    [Fact]
+    public void TimetableMergeLetsActualExceptionReplacePermanentDay()
+    {
+        var monday = new DateOnly(2026, 11, 23);
+        var permanent = new TimetableSnapshot
+        {
+            Hours =
+            [
+                new TimetableHour { Id = 1, Caption = "1", BeginTime = "8:00", EndTime = "8:45" }
+            ],
+            Days =
+            [
+                new TimetableDay
+                {
+                    Date = monday,
+                    DayType = "WorkDay",
+                    Atoms =
+                    [
+                        new TimetableAtom { HourId = 1, SubjectAbbrev = "M" }
+                    ]
+                }
+            ]
+        };
+        var actual = new TimetableSnapshot
+        {
+            Hours = [],
+            Days =
+            [
+                new TimetableDay
+                {
+                    Date = monday,
+                    DayType = "DirectorDay",
+                    Atoms = []
+                }
+            ]
+        };
+
+        var merged = TimetableMerge.FillMissing(actual, permanent, monday, monday);
+
+        Assert.Single(merged.Days);
+        Assert.Equal("DirectorDay", merged.Days[0].DayType);
+        Assert.Empty(merged.Days[0].Atoms);
+    }
+
+    [Fact]
+    public void SchoolYearRangeCoversSeptemberToJune()
+    {
+        var autumn = SchoolYear.RangeContaining(new DateOnly(2026, 11, 22));
+        var spring = SchoolYear.RangeContaining(new DateOnly(2027, 3, 1));
+
+        Assert.Equal(new DateOnly(2026, 9, 1), autumn.From);
+        Assert.Equal(new DateOnly(2027, 6, 30), autumn.To);
+        Assert.Equal(autumn, spring);
+    }
+
+    [Fact]
     public void AbsenceCalculatorDistinguishesFullAndPartialDays()
     {
         var fullCanceled = Lesson(1, 8, "M", "101", "Canceled") with

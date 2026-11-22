@@ -269,7 +269,7 @@ public sealed class TimetableSyncServiceTests
         var result = await harness.Sync.SyncAsync(SyncTrigger.Manual, CancellationToken.None);
 
         Assert.Equal(SyncOutcome.Success, result.Outcome);
-        Assert.Equal(Date.AddDays(-7), requestedFrom);
+        Assert.Equal(new DateOnly(2026, 9, 1), requestedFrom);
         Assert.Equal(1, harness.Client.MyEventsCalls);
         var cached = Assert.Single(await harness.Events.GetRangeAsync(
             harness.Account.Id, Date, Date, CancellationToken.None));

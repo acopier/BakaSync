@@ -29,20 +29,11 @@ public static class TimetableMerge
                 continue;
             }
 
-            if (!days.TryGetValue(day.Date, out var existing))
+            // A real day returned by the actual timetable is an exception and
+            // wins completely, including cancellation, room change or no atoms.
+            if (!days.ContainsKey(day.Date))
             {
                 days[day.Date] = day with { Atoms = [.. day.Atoms] };
-                continue;
-            }
-
-            var existingHours = existing.Atoms.Select(a => a.HourId).ToHashSet();
-            var extra = day.Atoms.Where(a => !existingHours.Contains(a.HourId)).ToArray();
-            if (extra.Length > 0)
-            {
-                days[day.Date] = existing with
-                {
-                    Atoms = [.. existing.Atoms.Concat(extra).OrderBy(a => a.HourId)]
-                };
             }
         }
 

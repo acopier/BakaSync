@@ -14,8 +14,6 @@ public sealed class SettingsViewController : NSViewController
 {
     private readonly AppSession _session;
 
-    private readonly NSTextField _pastDays;
-    private readonly NSTextField _futureDays;
     private readonly NSTextField _interval;
     private readonly NSButton _backgroundEnabled;
     private readonly NSButton _calendarEnabled;
@@ -48,11 +46,12 @@ public sealed class SettingsViewController : NSViewController
         var syncSection = Ui.Label("Synchronization", new CGRect(24, 92, 300, 22));
         syncSection.Font = Ui.Bold;
 
-        var pastLabel = Ui.Label("Days before today", new CGRect(24, 126, 190, 20));
-        _pastDays = Ui.Input(new CGRect(220, 122, 70, 26), "7");
-
-        var futureLabel = Ui.Label("Days after today", new CGRect(316, 126, 140, 20));
-        _futureDays = Ui.Input(new CGRect(460, 122, 70, 26), "28");
+        var schoolYearLabel = Ui.Label(
+            "School year",
+            new CGRect(24, 126, 190, 20));
+        var schoolYearValue = Ui.SmallSecondary(
+            "September 1–June 30",
+            new CGRect(220, 126, 240, 20));
 
         var intervalLabel = Ui.Label("Background interval", new CGRect(24, 164, 190, 20));
         _interval = Ui.Input(new CGRect(220, 160, 70, 26), "60");
@@ -142,10 +141,8 @@ public sealed class SettingsViewController : NSViewController
         view.AddSubview(heading);
         view.AddSubview(subtitle);
         view.AddSubview(syncSection);
-        view.AddSubview(pastLabel);
-        view.AddSubview(_pastDays);
-        view.AddSubview(futureLabel);
-        view.AddSubview(_futureDays);
+        view.AddSubview(schoolYearLabel);
+        view.AddSubview(schoolYearValue);
         view.AddSubview(intervalLabel);
         view.AddSubview(_interval);
         view.AddSubview(minutesLabel);
@@ -201,8 +198,6 @@ public sealed class SettingsViewController : NSViewController
 
     private void Apply(AppSettings settings, CalendarPermission permission, IReadOnlyList<CalendarInfo> calendars)
     {
-        _pastDays.StringValue = settings.SyncPastDays.ToString(CultureInfo.InvariantCulture);
-        _futureDays.StringValue = settings.SyncFutureDays.ToString(CultureInfo.InvariantCulture);
         _interval.StringValue = settings.BackgroundIntervalMinutes.ToString(CultureInfo.InvariantCulture);
 
         _backgroundEnabled.State = settings.BackgroundSyncEnabled ? NSCellStateValue.On : NSCellStateValue.Off;
@@ -357,21 +352,6 @@ public sealed class SettingsViewController : NSViewController
 
     private async Task SaveAsync()
     {
-        if (!int.TryParse(_pastDays.StringValue.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var past)
-            || past is < 0 or > 60)
-        {
-            ShowValidationError("Days before today must be a whole number between 0 and 60.");
-            return;
-        }
-
-        if (!int.TryParse(_futureDays.StringValue.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture,
-                out var future)
-            || future is < 1 or > 120)
-        {
-            ShowValidationError("Days after today must be a whole number between 1 and 120.");
-            return;
-        }
-
         if (!int.TryParse(_interval.StringValue.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture,
                 out var interval)
             || interval is < 15 or > 1440)
@@ -394,8 +374,8 @@ public sealed class SettingsViewController : NSViewController
 
         var settings = new AppSettings
         {
-            SyncPastDays = past,
-            SyncFutureDays = future,
+            SyncPastDays = _session.Settings.SyncPastDays,
+            SyncFutureDays = _session.Settings.SyncFutureDays,
             BackgroundSyncEnabled = _backgroundEnabled.State == NSCellStateValue.On,
             BackgroundIntervalMinutes = interval,
             CalendarSyncEnabled = calendarEnabled,

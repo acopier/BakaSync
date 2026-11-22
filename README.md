@@ -84,10 +84,11 @@ xattr -dr com.apple.quarantine BakaSync.app
 
 1. On first launch, enter the school's Bakaláři base URL, username, and password.
    The URL may be pasted from the browser, including a trailing `/login`.
-2. The timetable for the last 7 and next 28 days is downloaded and cached.
-   `GET /api/3/events/my` is fetched with the same start date, cached, and shown
-   in **Today** and **Week** alongside lessons. Both remain readable while
-   offline.
+2. The full current school year (September 1 through June 30) is downloaded and
+   cached. Permanent timetable lessons are shown for ordinary school weeks, while
+   any actual-timetable day completely replaces the permanent day as an exception.
+   `GET /api/3/events/my` is fetched for the school-year range and shown in
+   **Today** and **Week** alongside lessons. The cache remains readable offline.
 3. In **Settings**, enable calendar synchronization, request Calendar access
    explicitly, and choose a writable destination calendar.
 4. Use the menu-bar icon for **Open BakaSync**, **Sync Now**, **Calendar
