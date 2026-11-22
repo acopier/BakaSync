@@ -75,39 +75,49 @@ public sealed class CalendarReconciler
         {
             foreach (var schoolEvent in schoolEvents ?? [])
             {
-                foreach (var occurrence in schoolEvent.Times)
+                var times = schoolEvent.Times
+                    .Where(time => time.StartDate <= time.EndDate)
+                    .OrderBy(time => time.StartsAt)
+                    .ToArray();
+                if (times.Length == 0)
                 {
-                    var mappingKey = LessonKeys.CreateMappingKey(account.Id,
-                        $"event:{schoolEvent.Id}:{occurrence.StartDate:yyyyMMdd}");
-                    var hash = LessonKeys.Hash(
-                        schoolEvent.Title,
-                        schoolEvent.Description,
-                        schoolEvent.Location,
-                        occurrence.StartsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-                        occurrence.EndsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-                        settings.CalendarId,
-                        occurrence.WholeDay ? "school-event-allday" : "school-event-timed");
-                    var notes = string.Join(Environment.NewLine,
-                        new[]
-                        {
-                            schoolEvent.Description,
-                            schoolEvent.Note,
-                            schoolEvent.Location is null ? null : "Location: " + schoolEvent.Location,
-                            $"BakaSyncId: {mappingKey}"
-                        }.Where(line => !string.IsNullOrWhiteSpace(line)));
-
-                    extraEvents.Add((mappingKey, hash, new CalendarEvent
-                    {
-                        MappingKey = mappingKey,
-                        Title = schoolEvent.Title,
-                        StartsAt = occurrence.StartsAt,
-                        EndsAt = occurrence.EndsAt,
-                        Location = schoolEvent.Location,
-                        Notes = notes,
-                        CalendarId = settings.CalendarId,
-                        IsAllDay = occurrence.WholeDay
-                    }));
+                    continue;
                 }
+
+                var isAllDay = times.All(time => time.WholeDay);
+                var startsAt = times.Min(time => time.StartsAt);
+                var endsAt = times.Max(time => time.EndsAt);
+
+                var mappingKey = LessonKeys.CreateMappingKey(account.Id,
+                    $"event:{schoolEvent.Id}");
+                var hash = LessonKeys.Hash(
+                    schoolEvent.Title,
+                    schoolEvent.Description,
+                    schoolEvent.Location,
+                    startsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                    endsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                    settings.CalendarId,
+                    isAllDay ? "school-event-allday" : "school-event-timed");
+                var notes = string.Join(Environment.NewLine,
+                    new[]
+                    {
+                        schoolEvent.Description,
+                        schoolEvent.Note,
+                        schoolEvent.Location is null ? null : "Location: " + schoolEvent.Location,
+                        $"BakaSyncId: {mappingKey}"
+                    }.Where(line => !string.IsNullOrWhiteSpace(line)));
+
+                extraEvents.Add((mappingKey, hash, new CalendarEvent
+                {
+                    MappingKey = mappingKey,
+                    Title = schoolEvent.Title,
+                    StartsAt = startsAt,
+                    EndsAt = endsAt,
+                    Location = schoolEvent.Location,
+                    Notes = notes,
+                    CalendarId = settings.CalendarId,
+                    IsAllDay = isAllDay
+                }));
             }
         }
 

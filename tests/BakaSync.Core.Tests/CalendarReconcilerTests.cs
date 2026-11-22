@@ -94,6 +94,49 @@ public sealed class CalendarReconcilerTests
     }
 
     [Fact]
+    public async Task SyncsMultiDayAllDayEventAsOneCalendarEvent()
+    {
+        var settings = EnabledSettings() with
+        {
+            SyncMyEventsToCalendar = true,
+            IncludeCanceledInCalendar = false
+        };
+        var schoolEvent = new SchoolEvent
+        {
+            Id = "hackweek",
+            Title = "Hackweek",
+            Times =
+            [
+                .. Enumerable.Range(0, 5).Select(offset =>
+                {
+                    var date = new DateOnly(2027, 1, 4).AddDays(offset);
+                    return new SchoolEventTime
+                    {
+                        WholeDay = true,
+                        StartsAt = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(1)),
+                        EndsAt = new DateTimeOffset(date.ToDateTime(new TimeOnly(23, 59)), TimeSpan.FromHours(1))
+                    };
+                })
+            ]
+        };
+
+        var result = await Reconciler().ReconcileAsync(
+            _account,
+            [],
+            settings,
+            CancellationToken.None,
+            [schoolEvent]);
+
+        Assert.Equal(1, result.Added);
+        var calendarEvent = Assert.Single(_calendar.Upserts);
+        Assert.Equal("Hackweek", calendarEvent.Title);
+        Assert.True(calendarEvent.IsAllDay);
+        Assert.Equal(new DateOnly(2027, 1, 4), DateOnly.FromDateTime(calendarEvent.StartsAt.DateTime));
+        Assert.Equal(new DateOnly(2027, 1, 8), DateOnly.FromDateTime(calendarEvent.EndsAt.DateTime));
+        Assert.DoesNotContain("hackweek:20270104", calendarEvent.MappingKey, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task RequestsAccessWhenPermissionIsUndetermined()
     {
         _calendar.Permission = CalendarPermission.NotDetermined;
