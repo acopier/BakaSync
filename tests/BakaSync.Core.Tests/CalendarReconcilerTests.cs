@@ -44,6 +44,54 @@ public sealed class CalendarReconcilerTests
     }
 
     [Fact]
+    public async Task SyncsMyEventsAndClassAbsencesAsManagedCalendarMarkers()
+    {
+        var settings = EnabledSettings() with
+        {
+            SyncMyEventsToCalendar = true,
+            ShowClassAbsenceInCalendar = true,
+            IncludeCanceledInCalendar = false
+        };
+        var date = Date;
+        var schoolEvent = new SchoolEvent
+        {
+            Id = "event-1",
+            Title = "School trip",
+            Description = "All day",
+            Times =
+            [
+                new SchoolEventTime
+                {
+                    WholeDay = true,
+                    StartsAt = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(1)),
+                    EndsAt = new DateTimeOffset(date.ToDateTime(new TimeOnly(23, 59)), TimeSpan.FromHours(1))
+                }
+            ]
+        };
+        var absence = new ClassAbsence
+        {
+            Date = date,
+            Coverage = AbsenceCoverage.Partial,
+            CanceledLessons = [Lesson()],
+            Description = "Obecná absence třídy"
+        };
+
+        var result = await Reconciler().ReconcileAsync(
+            _account,
+            [],
+            settings,
+            CancellationToken.None,
+            [schoolEvent],
+            [absence]);
+
+        Assert.Equal(2, result.Added);
+        Assert.Equal(2, _calendar.Upserts.Count);
+        Assert.Contains(_calendar.Upserts, write => write.Title == "School trip");
+        Assert.Contains(_calendar.Upserts, write => write.Title == "PARTIAL ABSENCE · Class absence");
+        Assert.All(_calendar.Upserts, write => Assert.Contains("BakaSyncId:", write.Notes));
+    }
+
+    [Fact]
     public async Task RequestsAccessWhenPermissionIsUndetermined()
     {
         _calendar.Permission = CalendarPermission.NotDetermined;
@@ -72,7 +120,7 @@ public sealed class CalendarReconcilerTests
     [Fact]
     public async Task AddsEventsOnceAndSkipsThemOnTheNextRun()
     {
-        var lessons = new[] { Lesson("20261117-3-m"), Lesson("20261117-4-f", period: 2, room: "202") };
+        var lessons = new[] { Lesson(), Lesson("20261117-4-f", period: 2, room: "202") };
 
         var first = await Reconciler().ReconcileAsync(
             _account, lessons, EnabledSettings(), CancellationToken.None);
@@ -145,7 +193,7 @@ public sealed class CalendarReconcilerTests
     public async Task MovesEventsWhenTheDestinationCalendarChanges()
     {
         var reconciler = Reconciler();
-        await reconciler.ReconcileAsync(_account, [Lesson()], EnabledSettings("cal-1"), CancellationToken.None);
+        await reconciler.ReconcileAsync(_account, [Lesson()], EnabledSettings(), CancellationToken.None);
 
         var result = await reconciler.ReconcileAsync(
             _account, [Lesson()], EnabledSettings("cal-2"), CancellationToken.None);

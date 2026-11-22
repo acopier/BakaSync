@@ -134,11 +134,28 @@ public sealed class TimetableSyncService
             }
 
             var calendarResult = new CalendarReconcileResult();
+            IReadOnlyList<SchoolEvent> cachedEvents = [];
+            if (settings.CalendarSyncEnabled && (settings.SyncMyEventsToCalendar || settings.ShowClassAbsenceInCalendar))
+            {
+                cachedEvents = await _events.GetRangeAsync(account.Id, from, to, cancellationToken);
+            }
+
+            var absences = AbsenceCalculator.Calculate(
+                normalized,
+                includeFullDay: settings.CountFullDayClassAbsence,
+                includePartial: settings.CountPartialClassAbsence);
+
             if (settings.CalendarSyncEnabled)
             {
                 try
                 {
-                    calendarResult = await _calendar.ReconcileAsync(account, normalized, settings, cancellationToken);
+                    calendarResult = await _calendar.ReconcileAsync(
+                        account,
+                        normalized,
+                        settings,
+                        cancellationToken,
+                        cachedEvents,
+                        absences);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {

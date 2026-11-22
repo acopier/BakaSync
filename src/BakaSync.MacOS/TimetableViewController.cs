@@ -1,6 +1,7 @@
 using System.Globalization;
 using BakaSync.Core.App;
 using BakaSync.Core.Presentation;
+using BakaSync.Core.Sync;
 using BakaSync.MacOS.Platform;
 using BakaSync.MacOS.Views;
 
@@ -73,9 +74,18 @@ public sealed class TimetableViewController : NSViewController
                     ? $"Week of {from:dddd, d. M. yyyy}"
                     : _anchor.ToString("dddd, d. M. yyyy", CultureInfo.InvariantCulture);
 
+                var settings = _session.Settings;
+                var displayedEvents = settings.ShowMyEventsInTimetable
+                    ? schoolEvents
+                    : [];
+                var absences = AbsenceCalculator.Calculate(
+                    lessons,
+                    includeFullDay: settings.CountFullDayClassAbsence,
+                    includePartial: settings.CountPartialClassAbsence);
+
                 _panel.Text = _weekMode
-                    ? TimetableFormatter.FormatWeek(_anchor, lessons, schoolEvents)
-                    : TimetableFormatter.FormatDay(_anchor, lessons, schoolEvents);
+                    ? TimetableFormatter.FormatWeek(_anchor, lessons, displayedEvents, absences)
+                    : TimetableFormatter.FormatDay(_anchor, lessons, displayedEvents, absences);
             });
         }
         catch (Exception ex)

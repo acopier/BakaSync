@@ -32,7 +32,9 @@ public sealed class CalendarReconciler
         Account account,
         IReadOnlyList<Lesson> lessons,
         AppSettings settings,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<SchoolEvent>? schoolEvents = null,
+        IReadOnlyList<ClassAbsence>? absences = null)
     {
         if (!settings.CalendarSyncEnabled)
         {
@@ -66,6 +68,79 @@ public sealed class CalendarReconciler
         var wantedKeys = managedLessons
             .Select(l => LessonKeys.CreateMappingKey(account.Id, l.LessonKey))
             .ToHashSet(StringComparer.Ordinal);
+
+        var extraEvents = new List<(string MappingKey, string ContentHash, CalendarEvent Event)>();
+
+        if (settings.SyncMyEventsToCalendar)
+        {
+            foreach (var schoolEvent in schoolEvents ?? [])
+            {
+                foreach (var occurrence in schoolEvent.Times)
+                {
+                    var mappingKey = LessonKeys.CreateMappingKey(account.Id,
+                        $"event:{schoolEvent.Id}:{occurrence.StartDate:yyyyMMdd}");
+                    var hash = LessonKeys.Hash(
+                        schoolEvent.Title,
+                        schoolEvent.Description,
+                        schoolEvent.Location,
+                        occurrence.StartsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                        occurrence.EndsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                        settings.CalendarId,
+                        "school-event");
+                    var notes = string.Join(Environment.NewLine,
+                        new[]
+                        {
+                            schoolEvent.Description,
+                            schoolEvent.Note,
+                            schoolEvent.Location is null ? null : "Location: " + schoolEvent.Location,
+                            $"BakaSyncId: {mappingKey}"
+                        }.Where(line => !string.IsNullOrWhiteSpace(line)));
+
+                    extraEvents.Add((mappingKey, hash, new CalendarEvent
+                    {
+                        MappingKey = mappingKey,
+                        Title = schoolEvent.Title,
+                        StartsAt = occurrence.StartsAt,
+                        EndsAt = occurrence.EndsAt,
+                        Location = schoolEvent.Location,
+                        Notes = notes,
+                        CalendarId = settings.CalendarId
+                    }));
+                }
+            }
+        }
+
+        if (settings.ShowClassAbsenceInCalendar)
+        {
+            extraEvents.AddRange(from absence in absences ?? []
+                where absence is not { Coverage: AbsenceCoverage.FullDay, StartsAt: null }
+                let mappingKey =
+                    LessonKeys.CreateMappingKey(account.Id, $"absence:{absence.Date:yyyyMMdd}:{absence.Coverage}")
+                let startsAt = absence.StartsAt ?? absence.Date.ToDateTime(new TimeOnly(0, 0), DateTimeKind.Utc)
+                let endsAt = absence.EndsAt ?? absence.Date.ToDateTime(new TimeOnly(23, 59), DateTimeKind.Utc)
+                let title = absence.Coverage == AbsenceCoverage.FullDay
+                    ? "NO LEARNING · Class absence"
+                    : "PARTIAL ABSENCE · Class absence"
+                let hash = LessonKeys.Hash(title, absence.Description,
+                    startsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+                    endsAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), settings.CalendarId,
+                    absence.Coverage.ToString())
+                select (mappingKey, hash, new CalendarEvent
+                {
+                    MappingKey = mappingKey,
+                    Title = title,
+                    StartsAt = startsAt,
+                    EndsAt = endsAt,
+                    Notes = $"{absence.Description}{Environment.NewLine}BakaSyncId: {mappingKey}",
+                    CalendarId = settings.CalendarId,
+                    IsCanceled = true
+                }));
+        }
+
+        foreach (var extra in extraEvents)
+        {
+            wantedKeys.Add(extra.MappingKey);
+        }
 
         var added = 0;
         var updated = 0;
@@ -131,6 +206,62 @@ public sealed class CalendarReconciler
             {
                 failures++;
                 _log.LogWarning(ex, "Failed to write calendar event for lesson {LessonKey}", lesson.LessonKey);
+            }
+        }
+
+        foreach (var (mappingKey, contentHash, calendarEvent) in extraEvents)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            mappings.TryGetValue(mappingKey, out var existing);
+            var sameCalendar = existing is null
+                               || string.Equals(existing.CalendarId, settings.CalendarId, StringComparison.Ordinal);
+
+            if (existing is not null && sameCalendar && existing.ContentHash == contentHash)
+            {
+                skipped++;
+                continue;
+            }
+
+            try
+            {
+                if (existing is not null && !sameCalendar)
+                {
+                    await _calendar.DeleteEventAsync(existing.EventId, cancellationToken);
+                }
+
+                var write = await _calendar.UpsertEventAsync(
+                    calendarEvent,
+                    sameCalendar ? existing?.EventId : null,
+                    cancellationToken);
+
+                await _mappings.SaveAsync(new CalendarMapping
+                {
+                    AccountId = account.Id,
+                    MappingKey = mappingKey,
+                    EventId = write.EventId,
+                    CalendarId = write.CalendarId ?? settings.CalendarId,
+                    ContentHash = contentHash,
+                    UpdatedAtUtc = _time.GetUtcNow()
+                }, cancellationToken);
+
+                if (existing is null)
+                {
+                    added++;
+                }
+                else
+                {
+                    updated++;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                failures++;
+                _log.LogWarning(ex, "Failed to write extra calendar event {MappingKey}", mappingKey);
             }
         }
 

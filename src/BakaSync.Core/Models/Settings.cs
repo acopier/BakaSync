@@ -17,6 +17,12 @@ public sealed record AppSettings
 
     public bool IncludeCanceledInCalendar { get; init; } = true;
 
+    public bool ShowMyEventsInTimetable { get; init; } = true;
+    public bool CountFullDayClassAbsence { get; init; } = true;
+    public bool CountPartialClassAbsence { get; init; } = true;
+    public bool ShowClassAbsenceInCalendar { get; init; }
+    public bool SyncMyEventsToCalendar { get; init; }
+
     public AppSettings Normalize()
     {
         return this with

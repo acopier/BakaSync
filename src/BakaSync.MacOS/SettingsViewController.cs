@@ -20,6 +20,11 @@ public sealed class SettingsViewController : NSViewController
     private readonly NSButton _backgroundEnabled;
     private readonly NSButton _calendarEnabled;
     private readonly NSButton _includeCanceled;
+    private readonly NSButton _showMyEvents;
+    private readonly NSButton _countFullDayAbsence;
+    private readonly NSButton _countPartialAbsence;
+    private readonly NSButton _syncMyEventsToCalendar;
+    private readonly NSButton _showAbsenceInCalendar;
     private readonly NSPopUpButton _calendarPopup;
     private readonly NSButton _requestAccess;
     private readonly NSButton _reloadCalendars;
@@ -82,7 +87,37 @@ public sealed class SettingsViewController : NSViewController
             value: true,
             UpdateCalendarControls);
 
-        var saveButton = Ui.Button("Save", new CGRect(24, 456, 100, 32), () => _ = SaveAsync());
+        _showMyEvents = Ui.Checkbox(
+            "Show My Events in Today and Week",
+            new CGRect(24, 438, 420, 24),
+            value: true,
+            () => { });
+
+        _countFullDayAbsence = Ui.Checkbox(
+            "Count full-day class absence as no learning",
+            new CGRect(24, 466, 420, 24),
+            value: true,
+            () => { });
+
+        _countPartialAbsence = Ui.Checkbox(
+            "Count partial class absence",
+            new CGRect(24, 494, 420, 24),
+            value: true,
+            () => { });
+
+        _syncMyEventsToCalendar = Ui.Checkbox(
+            "Add My Events to the managed calendar",
+            new CGRect(470, 438, 390, 24),
+            value: false,
+            UpdateCalendarControls);
+
+        _showAbsenceInCalendar = Ui.Checkbox(
+            "Add class absence markers to the calendar",
+            new CGRect(470, 466, 390, 24),
+            value: false,
+            UpdateCalendarControls);
+
+        var saveButton = Ui.Button("Save", new CGRect(24, 524, 100, 32), () => _ = SaveAsync());
         var rebuildButton = Ui.Button("Rebuild Calendar", new CGRect(132, 456, 160, 32),
             () => _ = RebuildCalendarAsync());
 
@@ -118,6 +153,11 @@ public sealed class SettingsViewController : NSViewController
         view.AddSubview(_permissionLabel);
         view.AddSubview(_calendarHint);
         view.AddSubview(_includeCanceled);
+        view.AddSubview(_showMyEvents);
+        view.AddSubview(_countFullDayAbsence);
+        view.AddSubview(_countPartialAbsence);
+        view.AddSubview(_syncMyEventsToCalendar);
+        view.AddSubview(_showAbsenceInCalendar);
         view.AddSubview(saveButton);
         view.AddSubview(rebuildButton);
         view.AddSubview(_status);
@@ -160,6 +200,11 @@ public sealed class SettingsViewController : NSViewController
         _backgroundEnabled.State = settings.BackgroundSyncEnabled ? NSCellStateValue.On : NSCellStateValue.Off;
         _calendarEnabled.State = settings.CalendarSyncEnabled ? NSCellStateValue.On : NSCellStateValue.Off;
         _includeCanceled.State = settings.IncludeCanceledInCalendar ? NSCellStateValue.On : NSCellStateValue.Off;
+        _showMyEvents.State = settings.ShowMyEventsInTimetable ? NSCellStateValue.On : NSCellStateValue.Off;
+        _countFullDayAbsence.State = settings.CountFullDayClassAbsence ? NSCellStateValue.On : NSCellStateValue.Off;
+        _countPartialAbsence.State = settings.CountPartialClassAbsence ? NSCellStateValue.On : NSCellStateValue.Off;
+        _syncMyEventsToCalendar.State = settings.SyncMyEventsToCalendar ? NSCellStateValue.On : NSCellStateValue.Off;
+        _showAbsenceInCalendar.State = settings.ShowClassAbsenceInCalendar ? NSCellStateValue.On : NSCellStateValue.Off;
 
         ApplyPermission(permission);
         ApplyCalendars(calendars, settings.CalendarId);
@@ -224,6 +269,8 @@ public sealed class SettingsViewController : NSViewController
         _reloadCalendars.Enabled = _permission is CalendarPermission.Authorized or CalendarPermission.WriteOnly;
         _requestAccess.Enabled = _permission == CalendarPermission.NotDetermined;
         _includeCanceled.Enabled = _calendarEnabled.State == NSCellStateValue.On;
+        _syncMyEventsToCalendar.Enabled = enabled;
+        _showAbsenceInCalendar.Enabled = enabled;
     }
 
     private void UpdateBackgroundControls()
@@ -346,7 +393,12 @@ public sealed class SettingsViewController : NSViewController
             CalendarSyncEnabled = calendarEnabled,
             CalendarId = selectedCalendar?.Id ?? _session.Settings.CalendarId,
             CalendarName = selectedCalendar?.Title ?? _session.Settings.CalendarName,
-            IncludeCanceledInCalendar = _includeCanceled.State == NSCellStateValue.On
+            IncludeCanceledInCalendar = _includeCanceled.State == NSCellStateValue.On,
+            ShowMyEventsInTimetable = _showMyEvents.State == NSCellStateValue.On,
+            CountFullDayClassAbsence = _countFullDayAbsence.State == NSCellStateValue.On,
+            CountPartialClassAbsence = _countPartialAbsence.State == NSCellStateValue.On,
+            SyncMyEventsToCalendar = _syncMyEventsToCalendar.State == NSCellStateValue.On,
+            ShowClassAbsenceInCalendar = _showAbsenceInCalendar.State == NSCellStateValue.On
         };
 
         try

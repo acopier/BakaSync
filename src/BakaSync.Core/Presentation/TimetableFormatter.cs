@@ -13,12 +13,24 @@ public static class TimetableFormatter
     public static string FormatDay(
         DateOnly date,
         IReadOnlyList<Lesson> lessons,
-        IReadOnlyList<SchoolEvent>? events = null)
+        IReadOnlyList<SchoolEvent>? events = null,
+        IReadOnlyList<ClassAbsence>? absences = null)
     {
         var builder = new StringBuilder();
         builder.AppendLine(date.ToString("dddd, d. MMMM yyyy", CultureInfo.CurrentCulture));
 
         var occurrences = OccurrencesOn(events, date);
+        var absence = (absences ?? [])
+            .FirstOrDefault(candidate => candidate.Date == date);
+
+        if (absence is not null)
+        {
+            builder.AppendLine();
+            builder.AppendLine(absence.Coverage == AbsenceCoverage.FullDay
+                ? "No learning — full-day class absence"
+                : "Partial class absence — " + FormatCanceledRange(absence));
+        }
+
         if (lessons.Count == 0)
         {
             builder.AppendLine();
@@ -32,14 +44,12 @@ public static class TimetableFormatter
             }
         }
 
-        if (occurrences.Count > 0)
+        if (occurrences.Count <= 0) return builder.ToString().TrimEnd();
+        builder.AppendLine();
+        builder.AppendLine("Events");
+        foreach (var occurrence in occurrences)
         {
-            builder.AppendLine();
-            builder.AppendLine("Events");
-            foreach (var occurrence in occurrences)
-            {
-                AppendEvent(builder, occurrence);
-            }
+            AppendEvent(builder, occurrence);
         }
 
         return builder.ToString().TrimEnd();
@@ -48,7 +58,8 @@ public static class TimetableFormatter
     public static string FormatWeek(
         DateOnly anchor,
         IReadOnlyList<Lesson> lessons,
-        IReadOnlyList<SchoolEvent>? events = null)
+        IReadOnlyList<SchoolEvent>? events = null,
+        IReadOnlyList<ClassAbsence>? absences = null)
     {
         var monday = StartOfWeek(anchor);
         var builder = new StringBuilder();
@@ -62,8 +73,11 @@ public static class TimetableFormatter
                 .ThenBy(l => l.StartsAt)
                 .ToArray();
             var dayEvents = OccurrencesOn(events, date);
+            var absence = (absences ?? [])
+                .FirstOrDefault(candidate => candidate.Date == date);
 
-            if (dayLessons.Length == 0 && dayEvents.Count == 0 && date < DateOnly.FromDateTime(DateTime.Today))
+            if (dayLessons.Length == 0 && dayEvents.Count == 0 && absence is null &&
+                date < DateOnly.FromDateTime(DateTime.Today))
             {
                 continue;
             }
@@ -74,6 +88,14 @@ public static class TimetableFormatter
             }
 
             builder.AppendLine(date.ToString("dddd, d. M. yyyy", CultureInfo.CurrentCulture));
+
+            if (absence is not null)
+            {
+                builder.AppendLine(absence.Coverage == AbsenceCoverage.FullDay
+                    ? "  No learning — full-day class absence"
+                    : "  Partial class absence — " + FormatCanceledRange(absence));
+            }
+
             if (dayLessons.Length == 0)
             {
                 builder.AppendLine("  No lessons.");
@@ -161,15 +183,28 @@ public static class TimetableFormatter
         }
     }
 
+    private static string FormatCanceledRange(ClassAbsence absence)
+    {
+        var first = absence.CanceledLessons.Min(lesson => lesson.PeriodNumber);
+        var last = absence.CanceledLessons.Max(lesson => lesson.PeriodNumber);
+        var periodRange = first == last
+            ? $"period {first}"
+            : $"periods {first}–{last}";
+
+        return string.IsNullOrWhiteSpace(absence.Description)
+            ? periodRange
+            : $"{periodRange} — {absence.Description}";
+    }
+
     private static IReadOnlyList<EventOccurrence> OccurrencesOn(
         IReadOnlyList<SchoolEvent>? events,
         DateOnly date) =>
     [
         .. (events ?? [])
-            .SelectMany(schoolEvent => schoolEvent.TimesOn(date)
-                .Select(time => new EventOccurrence(schoolEvent, time)))
-            .OrderBy(occurrence => occurrence.Time.WholeDay ? 0 : 1)
-            .ThenBy(occurrence => occurrence.Time.StartsAt)
+        .SelectMany(schoolEvent => schoolEvent.TimesOn(date)
+            .Select(time => new EventOccurrence(schoolEvent, time)))
+        .OrderBy(occurrence => occurrence.Time.WholeDay ? 0 : 1)
+        .ThenBy(occurrence => occurrence.Time.StartsAt)
     ];
 
     private static void AppendEvent(StringBuilder builder, EventOccurrence occurrence)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using BakaSync.Core.Models;
 using BakaSync.Core.Presentation;
+using BakaSync.Core.Sync;
 
 namespace BakaSync.Core.Tests;
 
@@ -53,6 +54,46 @@ public sealed class TimetableFormatterTests
     }
 
     [Fact]
+    public void FormatDayMarksFullDayClassAbsenceAsNoLearning()
+    {
+        var absence = new ClassAbsence
+        {
+            Date = Date,
+            Coverage = AbsenceCoverage.FullDay,
+            CanceledLessons =
+            [
+                Lesson(1, 8, "M", "101", "Canceled")
+            ],
+            Description = "Obecná absence třídy"
+        };
+
+        var text = TimetableFormatter.FormatDay(Date, [], null, [absence]);
+
+        Assert.Contains("No learning — full-day class absence", text);
+    }
+
+    [Fact]
+    public void FormatWeekMarksPartialClassAbsence()
+    {
+        var absence = new ClassAbsence
+        {
+            Date = Date,
+            Coverage = AbsenceCoverage.Partial,
+            CanceledLessons =
+            [
+                Lesson(1, 8, "M", "101", "Canceled"),
+                Lesson(2, 8, "M", "101", "Canceled")
+            ],
+            Description = "Obecná absence třídy"
+        };
+
+        var text = TimetableFormatter.FormatWeek(Date, [], null, [absence]);
+
+        Assert.Contains("Partial class absence", text);
+        Assert.Contains("periods 1–2", text);
+    }
+
+    [Fact]
     public void FormatDayListsSchoolEventsAlongsideLessons()
     {
         var lessons = new[] { Lesson(1, 8, "M", "101", "No") };
@@ -77,6 +118,35 @@ public sealed class TimetableFormatterTests
 
         Assert.Contains("School trip", text);
         Assert.Contains("No lessons", text);
+    }
+
+    [Fact]
+    public void AbsenceCalculatorDistinguishesFullAndPartialDays()
+    {
+        var fullCanceled = Lesson(1, 8, "M", "101", "Canceled") with
+        {
+            ChangeType = LessonChangeType.Canceled,
+            ChangeDescription = "Obecná absence třídy"
+        };
+
+        var partialCanceled = Lesson(2, 8, "AJ", "102", "Canceled") with
+        {
+            Date = Date.AddDays(1),
+            ChangeType = LessonChangeType.Canceled,
+            ChangeDescription = "Obecná absence třídy"
+        };
+        var partialActive = Lesson(1, 8, "ČJ", "103", "No") with
+        {
+            Date = Date.AddDays(1)
+        };
+
+        var absences = AbsenceCalculator.Calculate(
+            [fullCanceled, partialCanceled, partialActive]);
+
+        Assert.Equal(2, absences.Count);
+        Assert.Equal(AbsenceCoverage.FullDay, absences[0].Coverage);
+        Assert.Equal(AbsenceCoverage.Partial, absences[1].Coverage);
+        Assert.Single(absences[1].CanceledLessons);
     }
 
     [Fact]

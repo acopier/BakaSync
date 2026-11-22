@@ -107,9 +107,15 @@ foreground and background work cannot overlap.
   recorded by a `BakaSyncId: {mappingKey}` marker in the event notes and in the
   local `calendar_mappings` table.
 - Mapping keys have the form `bakasync:v1:{accountId}:{lessonKey}`.
-- **My Events** are display-only. They are cached and shown next to lessons but
-  are not copied into the managed calendar, so an event that also appears in the
-  timetable cannot produce a duplicate.
+- **My Events** can be shown next to lessons in Today/Week and, optionally,
+  copied into the managed calendar. The “Sync My Events to Calendar” setting is
+  off by default to avoid duplicate schedule entries.
+- **Class absences** are derived from `ChangeType=Canceled` and class day types.
+  Full-day absence can be shown as “No learning”; partial absence is shown with
+  the canceled period range. Both behaviors and optional managed-calendar
+  markers are configurable in Settings.
+- When calendar mirroring is disabled for My Events, an event that also appears
+  in the timetable cannot produce a duplicate calendar entry.
 - **Rebuild Calendar** removes only managed events and recreates them from the
   cached timetable. If an event cannot be removed, its mapping is retained so
   the next reconciliation updates it rather than creating a duplicate.
