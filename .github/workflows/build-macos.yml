@@ -156,3 +156,80 @@ jobs:
           path: artifacts/*.zip
           if-no-files-found: error
           retention-days: 14
+
+  nightly-release:
+    name: Update nightly pre-release
+    needs: build-macos
+    # Only publish from main. Pull requests (including ones from forks) never
+    # get a write token, and their builds must not touch releases.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # Never cancel a release update half way through an upload.
+    concurrency:
+      group: nightly-release
+      cancel-in-progress: false
+    env:
+      NIGHTLY_TAG: nightly
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download macOS app bundles
+        uses: actions/download-artifact@v4
+        with:
+          name: BakaSync-macos
+          path: artifacts
+
+      - name: Prepare release files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          (cd artifacts && sha256sum -- *.zip > SHA256SUMS.txt)
+
+          built_at=$(date -u '+%Y-%m-%d %H:%M UTC')
+
+          cat > release-notes.md <<NOTES
+          Automated build of the latest \`main\`. This is a pre-release and is
+          replaced on every push; it is not a stable version.
+
+          - Commit: [\`${GITHUB_SHA::7}\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA})
+          - Built: ${built_at} ([workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}))
+
+          | File | Mac |
+          | --- | --- |
+          | \`BakaSync-osx-arm64.zip\` | Apple Silicon |
+          | \`BakaSync-osx-x64.zip\` | Intel |
+
+          The apps are ad-hoc signed and not notarized. On first launch use
+          right-click **Open**, or run:
+
+          \`\`\`sh
+          xattr -dr com.apple.quarantine BakaSync.app
+          \`\`\`
+          NOTES
+
+      # The release action never moves an existing tag, so point the rolling
+      # tag at this commit first. Force-pushing it is what keeps the release
+      # and its source archive in step with main.
+      - name: Move the nightly tag to this commit
+        shell: bash
+        run: git push --force origin "${GITHUB_SHA}:refs/tags/${NIGHTLY_TAG}"
+
+      # Creates the release the first time and updates it afterwards (notes
+      # and same-named assets are replaced). Pinned to a commit SHA because
+      # this job has a write token.
+      - name: Create or update nightly pre-release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: ${{ env.NIGHTLY_TAG }}
+          name: BakaSync Nightly
+          body_path: release-notes.md
+          prerelease: true
+          draft: false
+          make_latest: false
+          files: artifacts/*
+          fail_on_unmatched_files: true
