@@ -156,3 +156,121 @@ jobs:
           path: artifacts/*.zip
           if-no-files-found: error
           retention-days: 14
+
+  draft-release:
+    name: Update draft release
+    needs: build-macos
+    # Only publish from main. Pull requests (including ones from forks) never
+    # get a write token, and their builds must not touch releases.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # Never cancel a release update half way through an upload.
+    concurrency:
+      group: draft-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download macOS app bundles
+        uses: actions/download-artifact@v4
+        with:
+          name: BakaSync-macos
+          path: artifacts
+
+      - name: Create or update the draft release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version=$(sed -n 's|.*<ApplicationDisplayVersion>\(.*\)</ApplicationDisplayVersion>.*|\1|p' \
+            src/BakaSync.MacOS/BakaSync.MacOS.csproj | head -n 1)
+          if [ -z "$version" ]; then
+            echo "::error::Could not read ApplicationDisplayVersion from BakaSync.MacOS.csproj"
+            exit 1
+          fi
+          tag="v$version"
+          title="BakaSync $version"
+
+          (cd artifacts && sha256sum -- *.zip > SHA256SUMS.txt)
+          ls -lh artifacts
+
+          cat > release-notes.md <<NOTES
+          Unsigned CI build of BakaSync $version for macOS, built from commit
+          ${GITHUB_SHA} ([workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})).
+
+          | File | Mac |
+          | --- | --- |
+          | \`BakaSync-osx-arm64.zip\` | Apple Silicon |
+          | \`BakaSync-osx-x64.zip\` | Intel |
+
+          The apps are ad-hoc signed and not notarized. On first launch use
+          right-click **Open**, or run:
+
+          \`\`\`sh
+          xattr -dr com.apple.quarantine BakaSync.app
+          \`\`\`
+          NOTES
+          # Strip the indentation that the YAML block adds to the heredoc.
+          sed -i 's/^          //' release-notes.md
+
+          # Draft releases are not returned by releases/tags/<tag>, so find
+          # an existing one by listing releases.
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\")" | jq -s '.[0] // empty')
+
+          if [ -n "$release" ] && [ "$(jq -r '.draft' <<<"$release")" != "true" ]; then
+            echo "::warning::Release $tag is already published; leaving it untouched. Bump ApplicationDisplayVersion to start a new draft."
+            exit 0
+          fi
+
+          if [ -z "$release" ]; then
+            echo "Creating draft release $tag"
+            release=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$tag" \
+              -f target_commitish="$GITHUB_SHA" \
+              -f name="$title" \
+              -F body=@release-notes.md \
+              -F draft=true \
+              -F prerelease=false)
+          else
+            echo "Updating existing draft release $tag"
+            release=$(gh api --method PATCH \
+              "repos/$GITHUB_REPOSITORY/releases/$(jq -r '.id' <<<"$release")" \
+              -f target_commitish="$GITHUB_SHA" \
+              -f name="$title" \
+              -F body=@release-notes.md)
+          fi
+
+          release_id=$(jq -r '.id' <<<"$release")
+          upload_url=$(jq -r '.upload_url' <<<"$release" | sed 's/{?name,label}//')
+
+          # Replace assets in place so the draft always matches this commit.
+          for file in artifacts/*; do
+            name=$(basename "$file")
+
+            old_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --paginate \
+              --jq ".[] | select(.name == \"$name\") | .id")
+            for id in $old_id; do
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+            done
+
+            echo "Uploading $name"
+            curl --fail-with-body -sS -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @"$file" \
+              "$upload_url?name=$name" > /dev/null
+          done
+
+          echo "### Draft release \`$tag\` updated" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "$(jq -r '.html_url' <<<"$release")" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Open the draft and click **Publish release** to make the downloads public." >> "$GITHUB_STEP_SUMMARY"

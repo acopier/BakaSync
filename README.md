@@ -69,7 +69,10 @@ workload is preinstalled. It:
 - selects and verifies Xcode 27.2 on the runner;
 - builds the solution and publishes `osx-arm64` and `osx-x64` app bundles with
   ad-hoc signing;
-- uploads them as the `BakaSync-macos` workflow artifact.
+- uploads them as the `BakaSync-macos` workflow artifact;
+- on pushes to `main` (and manual runs from `main`), creates or updates a
+  **draft GitHub release** named after `ApplicationDisplayVersion` (for example
+  `v1.0`) and attaches both zip files plus `SHA256SUMS.txt` to it.
 
 Run it from **Actions → Build macOS app → Run workflow**, or push to `main` or
 open a pull request. Download the artifact and unzip the bundle. The artifact is
@@ -79,6 +82,17 @@ or this on first launch:
 ```sh
 xattr -dr com.apple.quarantine BakaSync.app
 ```
+
+### Publishing a release
+
+Each push to `main` refreshes the draft release for the current
+`ApplicationDisplayVersion` in `src/BakaSync.MacOS/BakaSync.MacOS.csproj`.
+Draft releases are only visible to people with write access to the repository.
+To make the downloads public, open **Releases**, review the draft, and click
+**Publish release**; this also creates the `vX.Y` tag at the commit the draft
+was built from. A published release is never modified by the workflow. To start
+the next one, bump `ApplicationDisplayVersion`, and the next push to `main`
+opens a new draft.
 
 ## Using the app
 
