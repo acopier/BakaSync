@@ -70,9 +70,8 @@ workload is preinstalled. It:
 - builds the solution and publishes `osx-arm64` and `osx-x64` app bundles with
   ad-hoc signing;
 - uploads them as the `BakaSync-macos` workflow artifact;
-- on pushes to `main` (and manual runs from `main`), creates or updates a
-  **draft GitHub release** named after `ApplicationDisplayVersion` (for example
-  `v1.0`) and attaches both zip files plus `SHA256SUMS.txt` to it.
+- on pushes to `main` (and manual runs from `main`), updates the public
+  **Nightly** pre-release with both zip files and a `SHA256SUMS.txt`.
 
 Run it from **Actions → Build macOS app → Run workflow**, or push to `main` or
 open a pull request. Download the artifact and unzip the bundle. The artifact is
@@ -83,16 +82,19 @@ or this on first launch:
 xattr -dr com.apple.quarantine BakaSync.app
 ```
 
-### Publishing a release
+### Nightly pre-release
 
-Each push to `main` refreshes the draft release for the current
-`ApplicationDisplayVersion` in `src/BakaSync.MacOS/BakaSync.MacOS.csproj`.
-Draft releases are only visible to people with write access to the repository.
-To make the downloads public, open **Releases**, review the draft, and click
-**Publish release**; this also creates the `vX.Y` tag at the commit the draft
-was built from. A published release is never modified by the workflow. To start
-the next one, bump `ApplicationDisplayVersion`, and the next push to `main`
-opens a new draft.
+Every push to `main` refreshes the **Nightly** pre-release (tag `nightly`) with
+the latest builds, so the downloads are public and need no GitHub login. The
+file names are stable, so these links always point at the newest build:
+
+- `https://github.com/acopier/BakaSync/releases/download/nightly/BakaSync-osx-arm64.zip`
+- `https://github.com/acopier/BakaSync/releases/download/nightly/BakaSync-osx-x64.zip`
+
+The `nightly` tag is force-moved to the built commit each time, and the release
+notes show which commit and run produced the files. It is marked as a
+pre-release, so it is never shown as the repository's latest release. Stable
+releases can still be cut separately under their own `vX.Y` tags.
 
 ## Using the app
 
